@@ -31,7 +31,7 @@ export default {
     }
     function boom() {
       stop();
-      [0, 0.1, 0.2, 0.3].forEach((d, i) => sound.beep(160 - i * 25, d, 0.7));
+      [0, 0.1, 0.2, 0.3].forEach((d, i) => sound.beep(520 - i * 70, d, 0.7, 'sawtooth'));
       navigator.vibrate?.([500, 100, 500]);
       img.src = 'img/boom.jpg'; img.alt = '폭발';
       img.className = 'bomb-img pop';

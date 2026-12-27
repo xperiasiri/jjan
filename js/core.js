@@ -32,19 +32,25 @@ export const sound = {
     ac ||= new AC();
     if (ac.state === 'suspended') ac.resume();
   },
-  beep(freq, delay = 0, dur = 0.2) {
+  beep(freq, delay = 0, dur = 0.2, type = 'sine') {
     this.unlock();
     if (!ac) return;
     const o = ac.createOscillator();
     const g = ac.createGain();
     const t = ac.currentTime + delay;
+    o.type = type;
     o.frequency.value = freq;
     g.gain.setValueAtTime(0.3, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g); g.connect(ac.destination);
     o.start(t); o.stop(t + dur);
   },
-  buzz() { this.beep(180, 0, 0.9); navigator.vibrate?.(400); },
+  // 폰 스피커는 저음을 거의 못 내므로 거친 파형의 중음으로 "삐-삐-" 를 낸다
+  buzz() {
+    this.beep(440, 0, 0.3, 'square');
+    this.beep(330, 0.35, 0.7, 'square');
+    navigator.vibrate?.(400);
+  },
   say(text) {
     if (!window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(text);
