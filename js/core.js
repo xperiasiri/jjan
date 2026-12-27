@@ -51,10 +51,32 @@ export const sound = {
     this.beep(330, 0.35, 0.7, 'square');
     navigator.vibrate?.(400);
   },
+  /** 손뼉 소리: 짧은 잡음 */
+  clap(delay = 0) {
+    this.unlock();
+    if (!ac) return;
+    const length = Math.floor(ac.sampleRate * 0.12);
+    const buffer = ac.createBuffer(1, length, ac.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+    const source = ac.createBufferSource();
+    const filter = ac.createBiquadFilter();
+    filter.type = 'bandpass'; filter.frequency.value = 1500; filter.Q.value = 0.8;
+    source.buffer = buffer;
+    source.connect(filter); filter.connect(ac.destination);
+    source.start(ac.currentTime + delay);
+  },
+  koreanVoices() {
+    return (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.replace('_', '-').startsWith('ko'));
+  },
   say(text) {
     if (!window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR'; u.rate = 1.3;
+    u.lang = 'ko-KR'; u.rate = 1.1;
+    const voices = this.koreanVoices();
+    const voice = voices.find((v) => v.name === store.get('voice-name', ''))
+      || voices.find((v) => /natural|neural|google/i.test(v.name)) || voices[0];
+    if (voice) u.voice = voice;
     speechSynthesis.speak(u);
   },
   hush() { window.speechSynthesis?.cancel(); }

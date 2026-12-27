@@ -1,33 +1,43 @@
-import { h, button, sound, players } from '../core.js';
+import { h, button, sound, store } from '../core.js';
 import { rand, pick } from '../logic.js';
 import { BOMB_TOPICS } from '../topics.js';
 
+const RANGES = [
+  { id: 'short', name: '짧게', min: 10, max: 30 },
+  { id: 'normal', name: '보통', min: 20, max: 60 },
+  { id: 'long', name: '길게', min: 40, max: 90 }
+];
+
 export default {
   id: 'bomb', name: '폭탄 돌리기', desc: '터지기 전에 넘겨라', color: '#ff9a5c',
-  hint: '“폭탄 켜”, “넘겨”',
+  hint: '“폭탄 켜”',
   mount(root) {
-    let on = false, holder = 1, tick = null, fuse = null;
+    let on = false, tick = null, fuse = null;
+    let range = RANGES.find((r) => r.id === store.get('bomb-range', 'normal')) || RANGES[1];
     const img = h('img', { src: 'img/bomb.jpg', alt: '폭탄', class: 'bomb-img', width: 240, height: 240 });
     const topic = h('p', { class: 'center' }, '준비되면');
     const text = h('div', { class: 'huge', role: 'status' }, '폭탄 대기');
     const card = h('div', { class: 'card center' }, img, topic, text);
-    const main = button('폭탄 켜기', () => (on ? pass() : start()), 'orange tall');
+    const choices = h('div', { class: 'row' });
+    const main = button('폭탄 켜기', () => start(), 'orange tall');
     const stop = () => { clearInterval(tick); clearTimeout(fuse); on = false; };
+    function drawChoices() {
+      choices.replaceChildren(...RANGES.map((r) => h('button', {
+        class: 'btn choice' + (r === range ? ' on' : ''), type: 'button', 'aria-pressed': String(r === range),
+        onclick: () => { range = r; store.set('bomb-range', r.id); drawChoices(); }
+      }, r.name, h('small', {}, `${r.min}~${r.max}초`))));
+    }
     function start() {
       stop(); sound.unlock();
-      on = true; holder = 1;
+      on = true;
       card.classList.remove('bad');
       img.src = 'img/bomb.jpg'; img.alt = '폭탄';
       img.className = 'bomb-img wobble';
       topic.textContent = '주제: ' + pick(BOMB_TOPICS);
-      text.textContent = holder + '번 차례';
-      main.textContent = '말했다! 넘기기';
+      text.textContent = '폰을 돌리세요!';
+      main.hidden = choices.hidden = true;
       tick = setInterval(() => sound.beep(300, 0, 0.06), 700);
-      fuse = setTimeout(boom, rand(20, 60) * 1000);
-    }
-    function pass() {
-      holder = holder % players() + 1;
-      text.textContent = holder + '번 차례';
+      fuse = setTimeout(boom, rand(range.min, range.max) * 1000);
     }
     function boom() {
       stop();
@@ -36,16 +46,15 @@ export default {
       img.src = 'img/boom.jpg'; img.alt = '폭발';
       img.className = 'bomb-img pop';
       card.classList.add('bad');
-      text.textContent = `펑! ${holder}번`;
+      text.textContent = '펑! 당첨!';
       main.textContent = '한 판 더';
+      main.hidden = choices.hidden = false;
     }
     new Image().src = 'img/boom.jpg';
-    root.append(h('h1', {}, '폭탄 돌리기'), h('p', { class: 'muted' }, '언제 터질지 몰라요. 주제에 맞는 말을 하고 옆 사람에게 넘기세요.'), card, main);
+    drawChoices();
+    root.append(h('h1', {}, '폭탄 돌리기'), h('p', { class: 'muted' }, '주제에 맞는 말을 하고 폰을 옆 사람에게 넘기세요. 터질 때 폰을 든 사람이 벌칙!'), card, choices, main);
     return {
-      command({ has }) {
-        if (on) { if (has('넘겨', '넘기', '패스', '다음', '통과')) pass(); }
-        else if (has('켜', '시작', '한판')) start();
-      },
+      command({ has }) { if (!on && has('켜', '시작', '한판')) start(); },
       unmount: stop
     };
   }
