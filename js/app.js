@@ -92,7 +92,7 @@ function settings() {
   draw();
   const status = h('p', { class: 'muted', role: 'status' }, window.Notification?.permission === 'granted' ? '알림이 켜져 있어요.' : '');
   view.append(h('h1', {}, '설정'), h('h2', {}, '게임 순서'), list,
-    h('h2', {}, '읽어 주는 목소리'), voicePicker(),
+    voicePicker(),
     h('h2', {}, '새 게임 알림'),
     h('p', { class: 'muted' }, '새 버전이 올라오면 앱 위쪽에 업데이트 버튼이 떠요. 앱을 닫아 둔 동안의 알림은 휴대폰 상황에 따라 늦거나 안 올 수 있어요.'),
     button('알림 켜기', async () => { status.textContent = await enableAlerts(); }, 'lime'),
@@ -103,15 +103,17 @@ function settings() {
 /** 휴대폰에 설치된 한국어 목소리 중에서 고른다 */
 function voicePicker() {
   const select = h('select', { class: 'text', 'aria-label': '읽어 주는 목소리' });
+  const box = h('div', {}, h('h2', {}, '읽어 주는 목소리'), h('div', { class: 'row' }, select, button('미리 듣기', () => sound.say('아파트 게임, 칠 층!'), 'small')));
   const fill = () => {
     const voices = sound.koreanVoices();
+    box.hidden = voices.length < 2; // 하나뿐이면 골라도 똑같다
     select.replaceChildren(h('option', { value: '' }, '자동'), ...voices.map((v, i) => h('option', { value: v.name }, `목소리 ${i + 1} · ${v.name}`)));
     select.value = store.get('voice-name', '');
   };
   fill();
   window.speechSynthesis?.addEventListener('voiceschanged', fill, { once: true });
   select.onchange = () => store.set('voice-name', select.value);
-  return h('div', { class: 'row' }, select, button('미리 듣기', () => sound.say('아파트 게임, 칠 층!'), 'small'));
+  return box;
 }
 
 async function enableAlerts() {

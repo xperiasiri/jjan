@@ -3,9 +3,9 @@ import { rand, pick } from '../logic.js';
 import { BOMB_TOPICS } from '../topics.js';
 
 const RANGES = [
-  { id: 'short', name: '짧게', min: 10, max: 30 },
-  { id: 'normal', name: '보통', min: 20, max: 60 },
-  { id: 'long', name: '길게', min: 40, max: 90 }
+  { id: '30-60', name: '30초~1분', min: 30, max: 60 },
+  { id: '60-180', name: '1~3분', min: 60, max: 180 },
+  { id: '60-300', name: '1~5분', min: 60, max: 300 }
 ];
 
 export default {
@@ -13,7 +13,7 @@ export default {
   hint: '“폭탄 켜”',
   mount(root) {
     let on = false, tick = null, fuse = null;
-    let range = RANGES.find((r) => r.id === store.get('bomb-range', 'normal')) || RANGES[1];
+    let range = RANGES.find((r) => r.id === store.get('bomb-range', '60-180')) || RANGES[1];
     const img = h('img', { src: 'img/bomb.jpg', alt: '폭탄', class: 'bomb-img', width: 240, height: 240 });
     const topic = h('p', { class: 'center' }, '준비되면');
     const text = h('div', { class: 'huge', role: 'status' }, '폭탄 대기');
@@ -25,7 +25,7 @@ export default {
       choices.replaceChildren(...RANGES.map((r) => h('button', {
         class: 'btn choice' + (r === range ? ' on' : ''), type: 'button', 'aria-pressed': String(r === range),
         onclick: () => { range = r; store.set('bomb-range', r.id); drawChoices(); }
-      }, r.name, h('small', {}, `${r.min}~${r.max}초`))));
+      }, r.name, h('small', {}, '사이 랜덤'))));
     }
     function start() {
       stop(); sound.unlock();
