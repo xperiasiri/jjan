@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, findStation, spinTo, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace } from '../js/logic.js';
+import { toNumber, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 
 test('말한 숫자 읽기', () => {
@@ -19,8 +19,34 @@ test('룰렛은 뽑힌 칸이 바늘에 온다', () => {
   let rot = 0;
   for (let i = 0; i < 200; i++) {
     const size = 2 + (i % 7), index = i % size, dir = i % 2 ? 1 : -1;
-    rot = spinTo(rot, index, size, dir);
+    rot = spinTo(rot, index, shares(size), dir);
     assert.equal(Math.floor((((-rot % 360) + 360) % 360) / (360 / size)), index);
+  }
+});
+
+test('룰렛 대상은 인원수에 맞는다', () => {
+  assert.deepEqual(seats(5), ['본인', '왼1', '왼2', '오1', '오2']);
+  assert.deepEqual(seats(4), ['본인', '왼1', '왼2', '오1']);
+  for (let n = 3; n <= 12; n++) {
+    assert.equal(new Set(seats(n)).size, n);
+    assert.ok(seats(n).every((s) => !seatName(s).includes('undefined')));
+  }
+  assert.equal(seatName('왼6'), '왼쪽 여섯 번째');
+});
+
+test('본인 확률 70%와 바늘 위치가 맞는다', () => {
+  for (const size of [2, 7, 12]) {
+    const parts = shares(size, 0, 70);
+    let rot = 0, self = 0;
+    for (let i = 0; i < 20000; i++) {
+      const index = pickShare(parts);
+      if (index === 0) self++;
+      rot = spinTo(rot % 360, index, parts, 1);
+      let left = (((-rot % 360) + 360) % 360) / 360, at = 0;
+      while (left >= parts[at]) left -= parts[at++];
+      assert.equal(at, index);
+    }
+    assert.ok(Math.abs(self / 20000 - 0.7) < 0.02, String(self));
   }
 });
 

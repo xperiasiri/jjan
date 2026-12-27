@@ -93,9 +93,32 @@ export function toggleCategory(groups, category) {
 }
 export const linesIn = (lines, groups) => lines.filter((l) => groups.includes(l.group));
 
-/** 룰렛: index 칸이 위쪽 바늘에 오도록 하는 다음 회전 각도 */
-export function spinTo(current, index, size, direction = 1) {
-  const want = -(index + 0.5) * 360 / size;
+/** 참가 인원으로 정하는 룰렛 대상. 5명이면 본인, 왼1, 왼2, 오1, 오2 (짝수면 왼쪽이 한 명 많다) */
+export function seats(count) {
+  const right = Math.floor((count - 1) / 2), left = count - 1 - right;
+  const side = (name, n) => Array.from({ length: n }, (_, i) => name + (i + 1));
+  return ['본인', ...side('왼', left), ...side('오', right)];
+}
+const NTH = ['첫', '두', '세', '네', '다섯', '여섯'];
+/** 바퀴에는 '왼2'로 짧게 적고, 결과에서는 '왼쪽 두 번째'로 풀어 읽는다 */
+export const seatName = (s) => (s === '본인' ? s : `${s[0] === '왼' ? '왼쪽' : '오른쪽'} ${NTH[s.slice(1) - 1]} 번째`);
+
+/** 룰렛 칸의 비율(합 1). self 번째 칸이 percent% 를 갖고 나머지는 똑같이 나눈다. percent 가 0이면 모두 같다 */
+export function shares(size, self = -1, percent = 0) {
+  if (self < 0 || !percent) return Array(size).fill(1 / size);
+  return Array.from({ length: size }, (_, i) => (i === self ? percent / 100 : (1 - percent / 100) / (size - 1)));
+}
+/** 비율대로 하나를 뽑는다 */
+export function pickShare(list) {
+  let r = Math.random();
+  for (let i = 0; i < list.length; i++) { r -= list[i]; if (r < 0) return i; }
+  return list.length - 1;
+}
+
+/** 룰렛: index 칸이 위쪽 바늘에 오도록 하는 다음 회전 각도. 칸 안에서 멈추는 자리는 조금씩 다르다 */
+export function spinTo(current, index, list, direction = 1) {
+  const before = list.slice(0, index).reduce((a, b) => a + b, 0);
+  const want = -(before + list[index] * (0.15 + Math.random() * 0.7)) * 360;
   const delta = ((((want - current) * direction) % 360) + 360) % 360;
   return current + direction * (1440 + delta);
 }
