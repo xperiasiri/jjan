@@ -1,0 +1,130 @@
+// 소리, 음성인식, 저장, 화면 요소 도우미
+
+/** h('button', {class:'btn', onclick}, '글자') */
+export function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (key.startsWith('on')) el[key] = value;
+    else if (key === 'style') el.style.cssText = value;
+    else if (value !== false && value != null) el.setAttribute(key, value === true ? '' : value);
+  }
+  el.append(...children.flat().filter((c) => c != null && c !== false));
+  return el;
+}
+
+export const store = {
+  get(key, fallback) {
+    try {
+      const v = JSON.parse(localStorage.getItem('jjan-' + key));
+      return v ?? fallback;
+    } catch { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem('jjan-' + key, JSON.stringify(value)); } catch { /* 저장 못 해도 게임은 계속 */ }
+  }
+};
+
+let ac;
+export const sound = {
+  unlock() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ac ||= new AC();
+    if (ac.state === 'suspended') ac.resume();
+  },
+  beep(freq, delay = 0, dur = 0.2) {
+    this.unlock();
+    if (!ac) return;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    const t = ac.currentTime + delay;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.3, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t); o.stop(t + dur);
+  },
+  buzz() { this.beep(180, 0, 0.9); navigator.vibrate?.(400); },
+  say(text) {
+    if (!window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ko-KR'; u.rate = 1.3;
+    speechSynthesis.speak(u);
+  },
+  hush() { window.speechSynthesis?.cancel(); }
+};
+
+/** 켜 두면 계속 듣는 음성인식 */
+export function createVoice(onResult, onState) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, wanted = false, timer = null, quick = 0;
+  let last = { text: '', at: 0 };
+
+  function stop(message = '') {
+    wanted = false;
+    clearTimeout(timer);
+    if (rec) { rec.onresult = rec.onerror = rec.onend = null; rec.abort(); rec = null; }
+    onState(false, message);
+  }
+  function run() {
+    if (!wanted) return;
+    const began = Date.now();
+    rec = new SR();
+    rec.lang = 'ko-KR';
+    rec.continuous = true;
+    rec.maxAlternatives = 5;
+    rec.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (!e.results[i].isFinal) continue;
+        const list = Array.from(e.results[i]).map((a) => a.transcript.trim()).filter(Boolean);
+        // 앱이 읽어 주는 소리와, 안드로이드의 중복 결과는 버린다
+        if (!list.length || window.speechSynthesis?.speaking) continue;
+        if (list[0] === last.text && Date.now() - last.at < 1500) continue;
+        last = { text: list[0], at: Date.now() };
+        onResult(list);
+      }
+    };
+    rec.onerror = (e) => {
+      if (['not-allowed', 'service-not-allowed'].includes(e.error)) stop('마이크 권한을 허용해 주세요.');
+      else if (e.error === 'audio-capture') stop('마이크를 찾을 수 없어요.');
+      else if (e.error === 'network') stop('음성인식은 인터넷 연결이 필요해요.');
+    };
+    rec.onend = () => {
+      quick = Date.now() - began < 300 ? quick + 1 : 0;
+      if (quick > 4) return stop('음성인식을 시작하지 못했어요.');
+      timer = setTimeout(run, 250);
+    };
+    try { rec.start(); } catch { stop('음성인식을 시작하지 못했어요.'); }
+  }
+  return {
+    get on() { return wanted; },
+    start() {
+      if (!SR) return onState(false, '이 브라우저는 음성인식을 지원하지 않아요. Chrome에서 열어 주세요.');
+      wanted = true; quick = 0;
+      onState(true, '듣는 중…');
+      run();
+    },
+    stop
+  };
+}
+
+export const players = () => store.get('players', 5);
+
+/** 인원 조절 막대 */
+export function playerStepper(onChange, note = '') {
+  const label = h('div', { class: 'big-label' });
+  const draw = () => { label.textContent = players() + '명' + (note ? ' · ' + note : ''); };
+  const set = (n) => {
+    store.set('players', Math.min(12, Math.max(3, n)));
+    draw();
+    onChange?.();
+  };
+  const el = h('div', { class: 'stepper' },
+    h('button', { 'aria-label': '인원 줄이기', onclick: () => set(players() - 1) }, '−'),
+    label,
+    h('button', { 'aria-label': '인원 늘리기', onclick: () => set(players() + 1) }, '+'));
+  draw();
+  return { el, set };
+}
+export const art = (name, size = 150) => h('img', { class: 'art', src: `img/${name}.jpg`, alt: '', width: size, height: size });
+export const button = (label, onclick, cls = '') => h('button', { class: 'btn ' + cls, type: 'button', onclick }, label);

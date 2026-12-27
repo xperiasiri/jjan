@@ -1,0 +1,15 @@
+{
+  "name": "짠짠 · 술자리 게임",
+  "short_name": "짠짠",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#15132b",
+  "theme_color": "#15132b",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

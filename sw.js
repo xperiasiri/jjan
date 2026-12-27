@@ -1,0 +1,45 @@
+// VERSION 은 tools/release.js 가 올린다. 이 값이 바뀌어야 휴대폰이 새 버전을 받는다.
+const VERSION = '1.0.0';
+const CACHE = 'jjan-' + VERSION;
+const FILES = [
+  './', 'index.html', 'style.css', 'manifest.webmanifest',
+  'js/app.js', 'js/core.js', 'js/logic.js', 'js/lines.js', 'js/topics.js',
+  'js/games/liar.js', 'js/games/apt.js', 'js/games/timer.js', 'js/games/wheel.js', 'js/games/subway.js', 'js/games/bomb.js', 'js/games/updown.js',
+  'img/hero.jpg', 'img/liar.jpg', 'img/apt.jpg', 'img/timer.jpg', 'img/wheel.jpg', 'img/subway.jpg', 'img/bomb.jpg', 'img/boom.jpg', 'img/updown.jpg',
+  'img/icon-192.png', 'img/icon-512.png'
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('jjan-') && k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('message', (e) => { if (e.data === 'skip-waiting') self.skipWaiting(); });
+
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('version.json')) return;
+  e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true })).then((hit) => hit || fetch(e.request)));
+});
+
+// 홈 화면에 설치한 안드로이드에서, 앱이 닫혀 있을 때 새 버전이 있는지 가끔 확인한다
+self.addEventListener('periodicsync', (e) => {
+  if (e.tag === 'check-version') e.waitUntil(notifyIfNew());
+});
+
+async function notifyIfNew() {
+  const res = await fetch('version.json', { cache: 'no-store' });
+  const { version, note } = await res.json();
+  if (version === VERSION) return;
+  await self.registration.showNotification('짠짠 새 버전이 나왔어요', { body: note, icon: 'img/icon-192.png', tag: 'jjan-' + version });
+}
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.openWindow('./'));
+});

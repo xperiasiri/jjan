@@ -1,0 +1,82 @@
+import { h, art, button, sound, players, playerStepper, store } from '../core.js';
+import { rand, pick } from '../logic.js';
+import { TOPICS } from '../topics.js';
+
+export default {
+  id: 'liar', name: '라이어 게임', desc: '라이어 / 바보 라이어', color: '#ff6b6b',
+  hint: '“바보 라이어”, “6명”, “주제 뽑기”, “넘겨”, “정답”',
+  mount(root) {
+    let mode = store.get('liar-mode', 'normal');
+    let state = {}, stepper, hiddenAt = 0;
+    const show = (screen, ...nodes) => { state.screen = screen; root.replaceChildren(...nodes.filter(Boolean)); };
+
+    function setMode(m) { mode = m; store.set('liar-mode', m); setup(); }
+    function setup() {
+      const option = (m, title, sub) => h('button', { class: 'btn choice' + (mode === m ? ' on' : ''), 'aria-pressed': String(mode === m), onclick: () => setMode(m) }, title, h('small', {}, sub));
+      stepper = playerStepper(null, '라이어 1명');
+      show('setup',
+        h('h1', {}, '라이어 게임'), art('liar', 170),
+        h('div', { class: 'row' }, option('normal', '라이어', '라이어라고 알려줌'), option('fool', '바보 라이어', '다른 제시어를 줌')),
+        stepper.el,
+        button('주제 뽑기', draw, 'red'));
+    }
+    function draw() {
+      const topic = pick(TOPICS);
+      const [word, fake] = [...topic.words].sort(() => Math.random() - 0.5);
+      state = { topic: topic.name, word, fake, liar: rand(1, players()), turn: 1, total: players() };
+      show('topic',
+        h('p', { class: 'muted center push' }, '이번 주제'),
+        h('div', { class: 'huge accent' }, topic.name),
+        button('1번부터 확인하기', cover, 'lime'));
+    }
+    function cover() {
+      const { turn, total } = state;
+      show('cover', h('button', { class: 'cover', onclick: reveal },
+        h('span', { class: 'cover-no' }, turn + '번'),
+        h('span', { class: 'muted' }, `전체 ${total}명 중 ${turn}번째`),
+        h('span', {}, `${turn}번만 보고, 화면을 눌러 확인`)));
+    }
+    function reveal() {
+      // 넘기기를 두 번 눌러 다음 사람 것이 열리는 것을 막는다
+      if (Date.now() - hiddenAt < 700) return;
+      const { turn, total, liar, word, fake, topic } = state;
+      const secret = turn !== liar ? word : mode === 'fool' ? fake : '당신은 라이어!';
+      show('show',
+        h('div', { class: 'card fill' }, h('div', { class: 'muted' }, `${turn}번 · 주제: ${topic}`), h('div', { class: 'huge' }, secret)),
+        button(turn < total ? `가리고 ${turn + 1}번에게 넘기기` : '가리고 게임 시작', next, 'lime'));
+    }
+    function next() {
+      hiddenAt = Date.now();
+      if (state.turn < state.total) { state.turn += 1; cover(); } else talk();
+    }
+    function talk() {
+      const answer = h('div', { class: 'card center', hidden: true },
+        h('div', {}, '라이어는 ', h('b', { class: 'red-text' }, state.liar + '번')),
+        h('div', {}, '제시어: ', h('b', { class: 'accent' }, state.word)),
+        mode === 'fool' && h('div', { class: 'muted' }, '바보 라이어의 제시어: ' + state.fake));
+      state.answer = () => { answer.hidden = false; sound.beep(880, 0, 0.3); };
+      show('talk',
+        h('h1', { class: 'center push' }, '모두 확인 완료!'),
+        h('p', { class: 'muted center' }, '1번부터 돌아가며 한 마디씩 설명하고 라이어를 지목하세요.'),
+        answer,
+        button('정답 공개', () => state.answer(), 'red'),
+        button('한 판 더', setup, 'dark'));
+    }
+    setup();
+    return {
+      command({ has, text }) {
+        const s = state.screen;
+        if (s === 'setup') {
+          const n = text.match(/(\d+)명/);
+          if (n) stepper.set(Number(n[1]));
+          else if (has('바보')) setMode('fool');
+          else if (has('주제', '뽑', '시작')) draw();
+          else if (has('라이어')) setMode('normal');
+        } else if (s === 'topic') { if (has('확인', '시작')) cover(); }
+        // 제시어 확인(cover)은 훔쳐보기를 막기 위해 손으로만 연다
+        else if (s === 'show') { if (has('넘겨', '넘기', '다음', '가려')) next(); }
+        else if (s === 'talk') { if (has('정답')) state.answer(); else if (has('한판', '다시')) setup(); }
+      }
+    };
+  }
+};
