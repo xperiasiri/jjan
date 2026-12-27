@@ -1,23 +1,22 @@
-import { h, art, button, penaltyButton, sound, players, playerStepper, store } from '../core.js';
+import { h, art, button, penaltyButton, sound, players, store } from '../core.js';
 import { rand, pick } from '../logic.js';
 import { TOPICS } from '../topics.js';
 
 export default {
   id: 'liar', name: '라이어 게임', desc: '라이어 / 바보 라이어', color: '#ff6b6b',
-  hint: '“바보 라이어”, “6명”, “주제 뽑기”, “넘겨”, “정답”',
+  hint: '“바보 라이어”, “주제 뽑기”, “넘겨”, “정답”',
   mount(root) {
     let mode = store.get('liar-mode', 'normal');
-    let state = {}, stepper, hiddenAt = 0;
+    let state = {}, hiddenAt = 0;
     const show = (screen, ...nodes) => { state.screen = screen; root.replaceChildren(...nodes.filter(Boolean)); };
 
     function setMode(m) { mode = m; store.set('liar-mode', m); setup(); }
     function setup() {
       const option = (m, title, sub) => h('button', { class: 'btn choice' + (mode === m ? ' on' : ''), 'aria-pressed': String(mode === m), onclick: () => setMode(m) }, title, h('small', {}, sub));
-      stepper = playerStepper(null, '라이어 1명');
       show('setup',
         h('h1', {}, '라이어 게임'), art('liar', 170),
         h('div', { class: 'row' }, option('normal', '라이어', '라이어라고 알려줌'), option('fool', '바보 라이어', '다른 제시어를 줌')),
-        stepper.el,
+        h('p', { class: 'center' }, `${players()}명 중 라이어 1명`),
         button('주제 뽑기', draw, 'red'));
     }
     function draw() {
@@ -66,12 +65,10 @@ export default {
     }
     setup();
     return {
-      command({ has, text }) {
+      command({ has }) {
         const s = state.screen;
         if (s === 'setup') {
-          const n = text.match(/(\d+)명/);
-          if (n) stepper.set(Number(n[1]));
-          else if (has('바보')) setMode('fool');
+          if (has('바보')) setMode('fool');
           else if (has('주제', '뽑', '시작')) draw();
           else if (has('라이어')) setMode('normal');
         } else if (s === 'topic') { if (has('확인', '시작')) cover(); }

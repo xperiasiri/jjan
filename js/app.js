@@ -1,4 +1,5 @@
-import { h, art, button, store, sound, createVoice } from './core.js';
+import { h, art, button, store, sound, createVoice, playerStepper } from './core.js';
+import { headCount } from './logic.js';
 import liar from './games/liar.js';
 import apt from './games/apt.js';
 import timer from './games/timer.js';
@@ -6,11 +7,13 @@ import wheel from './games/wheel.js';
 import subway from './games/subway.js';
 import bomb from './games/bomb.js';
 import updown from './games/updown.js';
+import croc from './games/croc.js';
+import race from './games/race.js';
 
 // 새 게임은 js/games/ 에 파일을 만들고 여기와 sw.js 의 FILES 에 추가한다
 // 벌칙 룰렛(wheel)은 게임이 아니라 어느 화면에서든 열었다 닫는 도구다
-const GAMES = [liar, apt, timer, subway, bomb, updown];
-const HOME_HINT = '게임 이름을 말하세요. “설정”';
+const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race];
+const HOME_HINT = '게임 이름이나 “여섯 명”을 말하세요. “설정”';
 
 const view = document.getElementById('view');
 const wheelView = document.getElementById('wheel-view');
@@ -21,7 +24,7 @@ const hintEl = document.getElementById('voice-hint');
 const heardEl = document.getElementById('voice-heard');
 const updateButton = document.getElementById('update');
 
-let current = null, screen = 'home', wakeLock = null, wheelOpen = null;
+let current = null, screen = 'home', wakeLock = null, wheelOpen = null, headStepper = null;
 
 const voice = createVoice(onSpeech, (on, message) => {
   voiceButton.textContent = on ? '음성 끄기' : '음성 켜기';
@@ -100,8 +103,10 @@ window.addEventListener('hashchange', route);
 back.onclick = () => (wheelOpen ? history.back() : go('home'));
 
 function home() {
+  headStepper = playerStepper();
   view.append(
     h('header', { class: 'hero' }, art('hero', 104), h('div', {}, h('h1', { class: 'title' }, '짠짠'), h('p', { class: 'muted' }, '술자리 게임 모음'))),
+    headStepper.el,
     h('div', { class: 'grid' }, ordered().map((g) => h('button', { class: 'game', style: `--c:${g.color}`, onclick: () => { sound.unlock(); go(g.id); } },
       h('img', { src: `img/${g.id}.jpg`, alt: '', width: 140, height: 105 }),
       h('b', {}, g.name), h('span', {}, g.desc)))),
@@ -180,6 +185,8 @@ function onSpeech(list) {
   if (has('게임목록', '홈으로', '뒤로가기')) return go('home');
   if (screen === 'home') {
     if (has('설정')) return go('settings');
+    const n = headCount(said);
+    if (n) return headStepper.set(n);
     const game = GAMES.find((g) => has(g.name.replace(/\s/g, ''), g.name.replace(/ ?게임/, '').replace(/\s/g, '')));
     if (game) go(game.id);
   } else current?.command?.({ list, said, text, has });

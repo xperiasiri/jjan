@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, findStation, spinTo, CATEGORIES, isChecked, toggleCategory, linesIn } from '../js/logic.js';
+import { toNumber, findStation, spinTo, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 
 test('말한 숫자 읽기', () => {
@@ -34,6 +34,20 @@ test('지하철 체크 항목', () => {
   assert.ok(!isChecked(groups, byId('capital')));
   assert.equal(linesIn(LINES, ['부산']).length, 6);
   for (const c of CATEGORIES) assert.ok(linesIn(LINES, c.groups).length > 0, c.name);
+});
+
+test('인원 말하기', () => {
+  assert.deepEqual(['6명', '여섯 명', '열두 명이야', '열 명', '라이어'].map(headCount), [6, 6, 12, 10, null]);
+});
+
+test('술잔 경마는 공평하고 모두 완주한다', () => {
+  const lost = Array(6).fill(0);
+  for (let i = 0; i < 6000; i++) {
+    const { track, times } = runRace(6);
+    assert.ok(times.every((t, k) => Number.isFinite(t) && t > 0 && t <= track[k].length));
+    lost[times.indexOf(Math.max(...times))]++;
+  }
+  for (const n of lost) assert.ok(n > 850 && n < 1150, String(lost));
 });
 
 test('오프라인 저장 목록의 파일이 모두 있다', () => {

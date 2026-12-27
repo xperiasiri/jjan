@@ -2,6 +2,44 @@
 export const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 export const pick = (list) => list[rand(0, list.length - 1)];
 
+const NATIVE = { 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10, 열한: 11, 열두: 12 };
+/** "6명", "여섯 명" → 6, 없으면 null */
+export function headCount(text) {
+  const m = text.replace(/\s/g, '').match(/(\d+|열한|열두|열|세|네|다섯|여섯|일곱|여덟|아홉)명/);
+  return m ? NATIVE[m[1]] || Number(m[1]) : null;
+}
+
+/**
+ * 술잔 경마의 경주를 미리 만든다. 모두 같은 규칙으로 달리므로 이길 확률이 같다.
+ * track[i][s]: s칸째의 위치(1이 결승선), events[i][s]: 그때 일어난 일, times[i]: 들어온 시각(칸)
+ */
+export function runRace(count) {
+  const track = Array.from({ length: count }, () => [0]);
+  const events = track.map(() => []);
+  const state = track.map(() => ({ kind: '', left: 0 }));
+  const SPEED = { '': 1, sprint: 2.1, stumble: 0.4, fall: 0 };
+  while (track.some((t) => t[t.length - 1] < 1)) {
+    const mean = track.reduce((sum, t) => sum + Math.min(1, t[t.length - 1]), 0) / count;
+    track.forEach((t, i) => {
+      const s = state[i], at = t[t.length - 1];
+      if (s.left > 0) s.left--; else s.kind = '';
+      if (!s.kind && Math.random() < 0.13) {
+        s.kind = pick(['sprint', 'sprint', 'stumble', 'fall']);
+        s.left = 2;
+      }
+      events[i].push(s.kind);
+      // 너무 벌어지지 않게 뒤처진 쪽을 조금 밀어 준다
+      const catchUp = Math.min(1.5, Math.max(0.6, 1 + (mean - at) * 2));
+      t.push(at + (0.6 + Math.random() * 0.8) * SPEED[s.kind] * catchUp / 32);
+    });
+  }
+  const times = track.map((t) => {
+    const s = t.findIndex((x) => x >= 1);
+    return s - 1 + (1 - t[s - 1]) / (t[s] - t[s - 1]);
+  });
+  return { track, events, times };
+}
+
 const DIGIT = { 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 륙: 6, 칠: 7, 팔: 8, 구: 9 };
 
 /** "57", "오십칠", "백" 처럼 말한 숫자를 읽는다. 숫자가 아니면 null */

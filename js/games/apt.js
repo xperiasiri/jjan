@@ -1,4 +1,4 @@
-import { h, art, button, penaltyButton, sound, players, playerStepper } from '../core.js';
+import { h, art, button, penaltyButton, sound, players } from '../core.js';
 import { rand } from '../logic.js';
 
 // 직접 녹음한 구호는 이 휴대폰 안(IndexedDB)에만 저장한다
@@ -105,7 +105,7 @@ export default {
 
     update(); refresh();
     recordings('readonly', (s) => s.get('apt')).then((blob) => { chant = blob || null; refresh(); }).catch(() => {});
-    root.append(h('h1', {}, '아파트 게임'), art('apt', 150), playerStepper(update).el, range, floor,
+    root.append(h('h1', {}, '아파트 게임'), art('apt', 150), range, floor,
       penalty, button('아파트~ 시작!', start, 'yellow'), record, remove, status);
     return {
       command({ has }) { if (has('시작')) start(); },

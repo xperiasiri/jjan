@@ -139,13 +139,12 @@ export function createVoice(onResult, onState) {
 export const players = () => store.get('players', 5);
 
 /** 인원 조절 막대 */
-export function playerStepper(onChange, note = '') {
+export function playerStepper() {
   const label = h('div', { class: 'big-label' });
-  const draw = () => { label.textContent = players() + '명' + (note ? ' · ' + note : ''); };
+  const draw = () => { label.textContent = players() + '명이 게임해요'; };
   const set = (n) => {
     store.set('players', Math.min(12, Math.max(3, n)));
     draw();
-    onChange?.();
   };
   const el = h('div', { class: 'stepper' },
     h('button', { 'aria-label': '인원 줄이기', onclick: () => set(players() - 1) }, '−'),
