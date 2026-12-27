@@ -1,4 +1,4 @@
-import { h, art, button, sound, store } from '../core.js';
+import { h, art, button, penaltyButton, sound, store } from '../core.js';
 import { rand } from '../logic.js';
 
 export default {
@@ -9,6 +9,7 @@ export default {
     let left = cfg.total, iv = null, clearDing = null;
     const clock = h('div', { class: 'clock' });
     const ding = h('div', { class: 'ding', role: 'status' });
+    const penalty = penaltyButton(true);
     const fmt = (v) => Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0');
     const main = button('시작', () => (iv ? pause() : start()), 'blue');
     const rows = [
@@ -43,6 +44,7 @@ export default {
       const gap = () => rand(cfg.minGap, cfg.maxGap) * 1000;
       let next = Date.now() + gap();
       ding.textContent = '';
+      penalty.hidden = true;
       iv = setInterval(() => {
         const now = Date.now();
         left = Math.max(0, Math.ceil((end - now) / 1000));
@@ -50,6 +52,7 @@ export default {
           [0, 0.35, 0.7].forEach((d) => sound.beep(990, d, 0.3));
           navigator.vibrate?.([300, 100, 300]);
           ding.textContent = '시간 끝!';
+          penalty.hidden = false;
           pause();
           return;
         }
@@ -63,7 +66,7 @@ export default {
       }, 250);
       draw();
     }
-    root.append(h('h1', {}, '랜덤 타이머'), art('timer', 130), clock, ding, ...rows.map((r) => r.el), main);
+    root.append(h('h1', {}, '랜덤 타이머'), art('timer', 130), clock, ding, penalty, ...rows.map((r) => r.el), main);
     draw();
     return {
       command({ has }) {

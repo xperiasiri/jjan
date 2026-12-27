@@ -1,4 +1,4 @@
-import { h, art, button, sound, players } from '../core.js';
+import { h, art, button, penaltyButton, sound, players } from '../core.js';
 import { rand, toNumber } from '../logic.js';
 
 export default {
@@ -9,6 +9,7 @@ export default {
     const info = h('p', { class: 'turn' });
     const result = h('div', { class: 'huge pink', role: 'status' });
     const shown = h('div', { class: 'typed' }, '—');
+    const penalty = penaltyButton(true);
     function update() {
       info.textContent = `지금 차례: ${turn}번 · ${low}~${high}`;
       shown.textContent = typed || '—';
@@ -16,6 +17,7 @@ export default {
     function reset() {
       target = rand(1, 100); low = 1; high = 100; turn = 1; typed = '';
       result.textContent = '1~100';
+      penalty.hidden = true;
       update();
     }
     function guess(n) {
@@ -24,6 +26,7 @@ export default {
         target = 0;
         sound.beep(1320, 0, 0.5); sound.say(turn + '번 당첨');
         result.textContent = turn + '번 당첨!';
+        penalty.hidden = false;
         return;
       }
       const up = n < target;
@@ -48,7 +51,7 @@ export default {
       toggle.textContent = pad.hidden ? '숫자 버튼으로 입력하기' : '숫자 버튼 닫기';
     }, 'dark');
     reset();
-    root.append(h('h1', {}, '업다운'), art('updown', 140), info, result,
+    root.append(h('h1', {}, '업다운'), art('updown', 140), info, result, penalty,
       h('p', { class: 'muted center' }, '음성을 켜고 숫자를 말하세요.'), toggle, pad, button('새 숫자로 다시', reset, 'dark'));
     return {
       command({ has, list }) {

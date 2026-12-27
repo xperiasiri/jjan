@@ -1,4 +1,4 @@
-import { h, button, sound, store } from '../core.js';
+import { h, button, penaltyButton, sound, store } from '../core.js';
 import { rand, pick } from '../logic.js';
 import { BOMB_TOPICS } from '../topics.js';
 
@@ -19,6 +19,7 @@ export default {
     const text = h('div', { class: 'huge', role: 'status' }, '폭탄 대기');
     const card = h('div', { class: 'card center' }, img, topic, text);
     const choices = h('div', { class: 'row' });
+    const penalty = penaltyButton(true);
     const main = button('폭탄 켜기', () => start(), 'orange tall');
     const stop = () => { clearInterval(tick); clearTimeout(fuse); on = false; };
     function drawChoices() {
@@ -35,7 +36,7 @@ export default {
       img.className = 'bomb-img wobble';
       topic.textContent = '주제: ' + pick(BOMB_TOPICS);
       text.textContent = '폰을 돌리세요!';
-      main.hidden = choices.hidden = true;
+      main.hidden = choices.hidden = penalty.hidden = true;
       tick = setInterval(() => sound.beep(300, 0, 0.06), 700);
       fuse = setTimeout(boom, rand(range.min, range.max) * 1000);
     }
@@ -48,11 +49,11 @@ export default {
       card.classList.add('bad');
       text.textContent = '펑! 당첨!';
       main.textContent = '한 판 더';
-      main.hidden = choices.hidden = false;
+      main.hidden = choices.hidden = penalty.hidden = false;
     }
     new Image().src = 'img/boom.jpg';
     drawChoices();
-    root.append(h('h1', {}, '폭탄 돌리기'), h('p', { class: 'muted' }, '주제에 맞는 말을 하고 폰을 옆 사람에게 넘기세요. 터질 때 폰을 든 사람이 벌칙!'), card, choices, main);
+    root.append(h('h1', {}, '폭탄 돌리기'), h('p', { class: 'muted' }, '주제에 맞는 말을 하고 폰을 옆 사람에게 넘기세요. 터질 때 폰을 든 사람이 벌칙!'), card, penalty, choices, main);
     return {
       command({ has }) { if (!on && has('켜', '시작', '한판')) start(); },
       unmount: stop

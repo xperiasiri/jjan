@@ -155,4 +155,10 @@ export function playerStepper(onChange, note = '') {
   return { el, set };
 }
 export const art = (name, size = 150) => h('img', { class: 'art', src: `img/${name}.jpg`, alt: '', width: size, height: size });
+/** 벌칙자가 나온 화면에 붙이는 버튼. app.js 가 룰렛을 열고, 닫으면 하던 게임으로 돌아온다 */
+export const penaltyButton = (hidden = false) => {
+  const el = button('벌칙 룰렛 돌리기', () => document.dispatchEvent(new Event('open-wheel')), 'purple');
+  el.hidden = hidden;
+  return el;
+};
 export const button = (label, onclick, cls = '') => h('button', { class: 'btn ' + cls, type: 'button', onclick }, label);

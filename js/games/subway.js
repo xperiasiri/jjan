@@ -1,4 +1,4 @@
-import { h, art, button, sound, players, store } from '../core.js';
+import { h, art, button, penaltyButton, sound, players, store } from '../core.js';
 import { pick, findStation, CATEGORIES, isChecked, toggleCategory, linesIn, textOn } from '../logic.js';
 import { LINES } from '../lines.js';
 
@@ -40,6 +40,7 @@ export default {
         h('p', { class: 'turn' }, '지금 차례: ', h('b', {}, turn + '번')),
         judgeEl,
         h('form', { class: 'row', onsubmit: submit }, input, h('button', { class: 'btn lime small', type: 'submit' }, '판정')),
+        message.startsWith('삐') && penaltyButton(),
         wrong && button('잘못 알아들었어요 · 맞음 처리', () => accept(wrong), 'dark'),
         h('p', { class: 'muted used' }, '나온 역: ' + (used.join(', ') || '아직 없음')),
         button('다른 호선 뽑기', draw, 'dark'),

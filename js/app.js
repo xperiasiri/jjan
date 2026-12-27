@@ -8,10 +8,12 @@ import bomb from './games/bomb.js';
 import updown from './games/updown.js';
 
 // 새 게임은 js/games/ 에 파일을 만들고 여기와 sw.js 의 FILES 에 추가한다
-const GAMES = [liar, apt, timer, wheel, subway, bomb, updown];
+// 벌칙 룰렛(wheel)은 게임이 아니라 어느 화면에서든 열었다 닫는 도구다
+const GAMES = [liar, apt, timer, subway, bomb, updown];
 const HOME_HINT = '게임 이름을 말하세요. “설정”';
 
 const view = document.getElementById('view');
+const wheelView = document.getElementById('wheel-view');
 const back = document.getElementById('back');
 const voiceButton = document.getElementById('voice');
 const voiceBox = document.getElementById('voice-box');
@@ -19,7 +21,7 @@ const hintEl = document.getElementById('voice-hint');
 const heardEl = document.getElementById('voice-heard');
 const updateButton = document.getElementById('update');
 
-let current = null, screen = 'home', wakeLock = null;
+let current = null, screen = 'home', wakeLock = null, wheelOpen = null;
 
 const voice = createVoice(onSpeech, (on, message) => {
   voiceButton.textContent = on ? '음성 끄기' : '음성 켜기';
@@ -41,26 +43,61 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { keepAwake(); checkUpdate(); }
 });
 
+function showHeader() {
+  const game = GAMES.find((g) => g.id === screen);
+  back.hidden = screen === 'home' && !wheelOpen;
+  back.textContent = wheelOpen && screen !== 'home' ? '← 하던 게임으로' : '← 게임 목록';
+  hintEl.textContent = wheelOpen ? wheel.hint + ', “돌아가기”' : game ? game.hint + ', “벌칙 룰렛”' : screen === 'settings' ? '“게임 목록”' : HOME_HINT;
+}
+
+/** 하던 게임은 숨기기만 하므로 룰렛을 닫으면 그대로 이어진다 */
+function openWheel() {
+  if (wheelOpen) return;
+  sound.hush();
+  view.hidden = true;
+  wheelView.hidden = false;
+  wheelOpen = wheel.mount(wheelView);
+  // 휴대폰의 뒤로 가기로도 룰렛만 닫히게 기록을 하나 쌓는다
+  history.pushState({ wheel: true }, '');
+  window.scrollTo(0, 0);
+  showHeader();
+}
+function closeWheel() {
+  if (!wheelOpen) return;
+  wheelOpen.unmount();
+  wheelOpen = null;
+  wheelView.replaceChildren();
+  wheelView.hidden = true;
+  view.hidden = false;
+  window.scrollTo(0, 0);
+  showHeader();
+}
+document.addEventListener('open-wheel', openWheel);
+window.addEventListener('popstate', closeWheel);
+
 function open(id) {
+  closeWheel();
   current?.unmount?.();
   current = null;
   screen = id;
   view.replaceChildren();
   view.scrollTop = 0;
   window.scrollTo(0, 0);
-  back.hidden = id === 'home';
   const game = GAMES.find((g) => g.id === id);
-  hintEl.textContent = game ? game.hint : id === 'settings' ? '“게임 목록”' : HOME_HINT;
+  showHeader();
   if (game) current = game.mount(view) || null;
   else if (id === 'settings') settings();
   else home();
 }
 
 /** 휴대폰의 뒤로 가기 버튼이 게임 목록으로 돌아오게 주소(#)로 화면을 관리한다 */
-const route = () => open(location.hash.slice(1) || 'home');
+const route = () => {
+  const id = location.hash.slice(1);
+  open(id === 'settings' || GAMES.some((g) => g.id === id) ? id : 'home');
+};
 const go = (id) => { location.hash = id === 'home' ? '' : id; };
 window.addEventListener('hashchange', route);
-back.onclick = () => go('home');
+back.onclick = () => (wheelOpen ? history.back() : go('home'));
 
 function home() {
   view.append(
@@ -68,6 +105,8 @@ function home() {
     h('div', { class: 'grid' }, ordered().map((g) => h('button', { class: 'game', style: `--c:${g.color}`, onclick: () => { sound.unlock(); go(g.id); } },
       h('img', { src: `img/${g.id}.jpg`, alt: '', width: 140, height: 105 }),
       h('b', {}, g.name), h('span', {}, g.desc)))),
+    h('button', { class: 'penalty-card', type: 'button', onclick: openWheel }, h('img', { src: 'img/wheel.jpg', alt: '', width: 72, height: 72 }),
+      h('span', {}, h('b', {}, '벌칙 룰렛'), h('small', {}, '게임이 끝나면 바로 돌려요. 벌칙은 여기서 미리 정해요.'))),
     button('설정', () => go('settings'), 'dark'));
 }
 
@@ -133,6 +172,11 @@ function onSpeech(list) {
   const text = said.replace(/\s/g, '');
   const has = (...words) => list.some((x) => words.some((w) => x.replace(/\s/g, '').includes(w)));
   heardEl.textContent = '들은 말: ' + said;
+  if (wheelOpen) {
+    if (has('돌아가기', '뒤로가기', '게임으로')) return history.back();
+    return wheelOpen.command({ list, said, text, has });
+  }
+  if (has('룰렛')) return openWheel();
   if (has('게임목록', '홈으로', '뒤로가기')) return go('home');
   if (screen === 'home') {
     if (has('설정')) return go('settings');

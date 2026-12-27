@@ -1,4 +1,4 @@
-import { h, art, button, sound, players, playerStepper } from '../core.js';
+import { h, art, button, penaltyButton, sound, players, playerStepper } from '../core.js';
 import { rand } from '../logic.js';
 
 // 직접 녹음한 구호는 이 휴대폰 안(IndexedDB)에만 저장한다
@@ -24,6 +24,7 @@ export default {
     const floor = h('div', { class: 'floor' }, '준비');
     const range = h('p', { class: 'muted center' });
     const status = h('p', { class: 'muted center', role: 'status' });
+    const penalty = penaltyButton(true);
     const record = button('내 목소리로 구호 녹음', () => (recorder ? finish() : begin()), 'dark');
     const remove = button('녹음 지우기', async () => {
       await recordings('readwrite', (s) => s.delete('apt')).catch(() => {});
@@ -46,6 +47,7 @@ export default {
       sound.say(f + '층');
       floor.textContent = f + '층';
       floor.classList.add('result');
+      penalty.hidden = false;
     }
     function syllables(text) {
       floor.classList.remove('result');
@@ -54,6 +56,7 @@ export default {
     function start() {
       if (recorder) return;
       stop();
+      penalty.hidden = true;
       sound.unlock();
       if (chant) {
         syllables('아파트 아파트!');
@@ -103,7 +106,7 @@ export default {
     update(); refresh();
     recordings('readonly', (s) => s.get('apt')).then((blob) => { chant = blob || null; refresh(); }).catch(() => {});
     root.append(h('h1', {}, '아파트 게임'), art('apt', 150), playerStepper(update).el, range, floor,
-      button('아파트~ 시작!', start, 'yellow'), record, remove, status);
+      penalty, button('아파트~ 시작!', start, 'yellow'), record, remove, status);
     return {
       command({ has }) { if (has('시작')) start(); },
       unmount() { alive = false; finish(); stop(); }

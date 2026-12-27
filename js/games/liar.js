@@ -1,4 +1,4 @@
-import { h, art, button, sound, players, playerStepper, store } from '../core.js';
+import { h, art, button, penaltyButton, sound, players, playerStepper, store } from '../core.js';
 import { rand, pick } from '../logic.js';
 import { TOPICS } from '../topics.js';
 
@@ -54,12 +54,14 @@ export default {
         h('div', {}, '라이어는 ', h('b', { class: 'red-text' }, state.liar + '번')),
         h('div', {}, '제시어: ', h('b', { class: 'accent' }, state.word)),
         mode === 'fool' && h('div', { class: 'muted' }, '바보 라이어의 제시어: ' + state.fake));
-      state.answer = () => { answer.hidden = false; sound.beep(880, 0, 0.3); };
+      const penalty = penaltyButton(true);
+      state.answer = () => { answer.hidden = penalty.hidden = false; sound.beep(880, 0, 0.3); };
       show('talk',
         h('h1', { class: 'center push' }, '모두 확인 완료!'),
         h('p', { class: 'muted center' }, '1번부터 돌아가며 한 마디씩 설명하고 라이어를 지목하세요.'),
         answer,
         button('정답 공개', () => state.answer(), 'red'),
+        penalty,
         button('한 판 더', setup, 'dark'));
     }
     setup();
