@@ -122,6 +122,10 @@ button:disabled { opacity: .5; cursor: default; }
 .cups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .cup-card { background: #15132b; border: 2px solid #46427a; border-radius: 18px; padding: 6px 4px 8px; display: flex; flex-direction: column; align-items: center; }
 .cup-card .cup { --cup: 84px; }
+.cup-card { position: relative; color: inherit; font: inherit; }
+.cup-card.picked { border-color: #2a274a; }
+.cup-card.picked > * { opacity: .25; filter: grayscale(1); }
+.cup-card.picked::after { content: '골랐음'; position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%) rotate(-10deg); background: #d4ff3f; color: #15132b; font-weight: 700; padding: 3px 12px; border-radius: 99px; white-space: nowrap; }
 .track { --cup: 50px; display: flex; flex-direction: column; border-right: 6px dashed #fff; }
 .track.tight { --cup: 42px; }
 .track .cup { --cup: inherit; transform: scale(1.35); }

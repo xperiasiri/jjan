@@ -24,6 +24,15 @@ export const store = {
   }
 };
 
+// 로시니 "윌리엄 텔 서곡" 피날레(1829, 저작권 만료). [음 높이, 길이(16분음표 수)]
+const B = 494, E = 659, F = 740, G = 831, D = 622, A = 880, HB = 988;
+const GALLOP = [
+  [B, 2], [B, 1], [B, 1], [B, 2], [B, 1], [B, 1], [E, 2], [F, 2], [G, 2], [B, 1], [B, 1],
+  [B, 2], [B, 1], [B, 1], [B, 2], [E, 1], [G, 1], [G, 2], [F, 2], [D, 2], [B, 1], [B, 1],
+  [B, 2], [B, 1], [B, 1], [B, 2], [B, 1], [B, 1], [E, 2], [F, 2], [G, 2], [E, 1], [G, 1],
+  [HB, 5], [A, 1], [G, 1], [F, 1], [E, 2], [G, 2], [E, 2], [B, 1], [B, 1]
+];
+
 let ac;
 export const sound = {
   unlock() {
@@ -65,6 +74,45 @@ export const sound = {
     source.buffer = buffer;
     source.connect(filter); filter.connect(ac.destination);
     source.start(ac.currentTime + delay);
+  },
+  /** 경주 음악. 한 바퀴 돌 때마다 조금씩 빨라진다. 돌려주는 함수를 부르면 멈춘다 */
+  gallop() {
+    this.unlock();
+    if (!ac) return () => {};
+    const out = ac.createGain();
+    out.connect(ac.destination);
+    const mute = () => { out.gain.value = document.hidden ? 0 : 0.5; };
+    mute();
+    document.addEventListener('visibilitychange', mute);
+    const note = (freq, at, dur, type, volume) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(volume, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + dur);
+      o.connect(g); g.connect(out);
+      o.start(at); o.stop(at + dur);
+    };
+    let i = 0, step = 0, unit = 0.105, at = ac.currentTime + 0.05;
+    const fill = () => {
+      if (at < ac.currentTime) at = ac.currentTime + 0.05;
+      while (at < ac.currentTime + 0.4) {
+        const [freq, length] = GALLOP[i];
+        note(freq, at, unit * length * 0.95, 'square', 0.16);
+        // 말발굽처럼 8분음표마다 받쳐 주는 반주
+        for (let s = 0; s < length; s++, step++) {
+          if (step % 2 === 0) note(step % 4 ? 415 : 330, at + s * unit, 0.07, 'triangle', 0.4);
+        }
+        at += unit * length;
+        if (++i === GALLOP.length) { i = 0; unit *= 0.92; }
+      }
+    };
+    fill();
+    const timer = setInterval(fill, 100);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', mute);
+      out.disconnect();
+    };
   },
   koreanVoices() {
     return (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.replace('_', '-').startsWith('ko'));

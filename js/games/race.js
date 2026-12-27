@@ -15,9 +15,10 @@ export default {
   hint: '“출발”, “다시”',
   mount(root) {
     let rule = store.get('race-rule', 'last');
-    let frame = 0, timers = [], running = false;
+    let frame = 0, timers = [], running = false, hushMusic = () => {};
+    const picked = new Set();
     const count = players();
-    const stop = () => { cancelAnimationFrame(frame); timers.forEach(clearTimeout); timers = []; running = false; };
+    const stop = () => { cancelAnimationFrame(frame); timers.forEach(clearTimeout); timers = []; running = false; hushMusic(); hushMusic = () => {}; };
 
     function setup() {
       stop();
@@ -25,12 +26,29 @@ export default {
         class: 'btn choice' + (rule === id ? ' on' : ''), type: 'button', 'aria-pressed': String(rule === id),
         onclick: () => { rule = id; store.set('race-rule', id); setup(); }
       }, title, h('small', {}, sub));
+      const left = h('p', { class: 'center', role: 'status' });
+      const cards = CUPS.slice(0, count).map((name, i) => h('button', {
+        class: 'cup-card', type: 'button',
+        onclick: () => { if (!picked.delete(i)) picked.add(i); draw(); }
+      }, cup(i), h('b', {}, name)));
+      const draw = () => {
+        cards.forEach((card, i) => {
+          card.classList.toggle('picked', picked.has(i));
+          card.setAttribute('aria-pressed', String(picked.has(i)));
+        });
+        left.textContent = picked.size === count ? '모두 골랐어요! 출발하세요'
+          : picked.size ? `${count}명 중 ${picked.size}명 골랐어요 (다시 누르면 취소)` : '아직 아무도 안 골랐어요';
+      };
+      draw();
       root.replaceChildren(h('h1', {}, '술잔 경마'),
-        h('p', { class: 'muted' }, '각자 자기 술잔을 하나씩 고르세요. 꼴찌로 들어온 술잔이 벌칙!'),
-        h('div', { class: 'cups' }, CUPS.slice(0, count).map((name, i) => h('div', { class: 'cup-card' }, cup(i), h('b', {}, name)))),
+        h('p', { class: 'muted' }, '각자 자기 술잔을 하나씩 눌러 고르세요. 꼴찌로 들어온 술잔이 벌칙!'),
+        left,
+        h('div', { class: 'cups' }, cards),
         h('div', { class: 'row' }, option('last', '룰렛으로 벌칙', '꼴찌가 룰렛 돌리기'), option('winner', '1등이 벌칙', '1등이 마음대로 정하기')),
         button('출발!', start, 'lime tall'));
     }
+
+    const again = () => { picked.clear(); setup(); };
 
     function start() {
       if (running) return;
@@ -52,6 +70,7 @@ export default {
         const done = new Set();
         let step = -1;
         call.textContent = '출발!';
+        hushMusic = sound.gallop();
         const tick = () => {
           const at = Math.min(1, (performance.now() - began) / total) * lastTime;
           const now = Math.floor(at);
@@ -69,7 +88,6 @@ export default {
           });
           if (now !== step) {
             step = now;
-            sound.beep(now % 2 ? 260 : 330, 0, 0.05, 'triangle');
             runners.forEach((r, i) => {
               if (done.has(i)) return;
               const e = events[i][now] || '';
@@ -95,7 +113,7 @@ export default {
           rule === 'winner' && h('p', {}, `1등은 ${CUPS[first]}! 벌칙을 정해 주세요.`)),
         rule === 'last' && penaltyButton(),
         h('ol', { class: 'ranks' }, order.map((i) => h('li', {}, cup(i, i === last), CUPS[i]))),
-        button('한 판 더', setup, 'lime')].filter(Boolean));
+        button('한 판 더', again, 'lime')].filter(Boolean));
       window.scrollTo(0, 0);
     }
 
@@ -104,7 +122,7 @@ export default {
     return {
       command({ has }) {
         if (running) return;
-        if (has('출발', '시작')) start(); else if (has('다시', '한판')) setup();
+        if (has('출발', '시작')) start(); else if (has('다시', '한판')) again();
       },
       unmount: stop
     };
