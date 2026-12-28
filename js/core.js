@@ -89,6 +89,16 @@ export const sound = {
     source.connect(filter); filter.connect(ac.destination);
     source.start(ac.currentTime + delay);
   },
+  /** 소리 파일을 처음부터 튼다. 돌려주는 함수를 부르면 멈춘다. 못 틀면 오류를 던진다 */
+  async play(data) {
+    this.unlock();
+    const buffer = await ac.decodeAudioData(data.slice(0));
+    const source = ac.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ac.destination);
+    source.start();
+    return () => source.stop();
+  },
   /** 경주 음악. 한 바퀴 돌 때마다 조금씩 빨라진다. 돌려주는 함수를 부르면 멈춘다 */
   gallop() {
     this.unlock();
