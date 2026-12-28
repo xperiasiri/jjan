@@ -60,8 +60,9 @@ export default {
       stage = 'late'; // 시간 안에 시작한 말은 결과가 늦게 와도 기다린다
       later(() => lose('late'), heard ? 2500 : 900);
     }
-    function pass(said) {
-      if (stage !== 'ask' && stage !== 'late') return;
+    /** overruled: 걸렸다고 했지만 실제로는 맞아서 친구들이 이어하기를 눌렀을 때. 잘못 들은 말은 버린다 */
+    function pass(said, overruled = false) {
+      if (overruled ? stage !== 'over' : stage !== 'ask' && stage !== 'late') return;
       halt(); stage = 'pass';
       before = previous;
       previous = truth ? '' : quizKey(said);
@@ -78,7 +79,8 @@ export default {
       const right = typeof quiz[1] === 'number' ? String(quiz[1]) : quiz[1];
       show(title(), h('div', { class: 'card fill bad' }, h('div', { class: 'huge' }, `${turn + 1}번 당첨!`), h('p', {}, WHY[why]), said ? h('p', {}, `들은 말: “${said}”`) : null,
         h('p', { class: 'quiz-was' }, `${truth ? '정답!' : '오답!'} ${quiz[0]}`, why === 'wrong' || why === 'late' && truth ? h('br') : null, why === 'wrong' || why === 'late' && truth ? `정답: ${right}` : null)),
-        penaltyButton(), byVoice ? button('잘못 들었어요, 다시', ready, 'yellow') : null,
+        button(`맞았어요! ${(turn + 1) % players() + 1}번으로 이어하기`, () => pass('', true), 'yellow'),
+        penaltyButton(), byVoice ? button(`${turn + 1}번이 다시 하기`, ready) : null,
         button('한 판 더', () => { previous = before = ''; ready(); }, 'green'), button('설정으로', setup, 'dark'));
     }
     const open = () => listening() && (stage === 'ask' || stage === 'late') && performance.now() - asked > 350; // 문제가 뜨기 전에 하던 말은 답이 아니다
@@ -91,7 +93,8 @@ export default {
         heard = true;
         if (stage === 'late') { halt(); later(() => lose('late'), 2500); }
       },
-      command({ list, said }) {
+      command({ list, said, has }) {
+        if (stage === 'over' && has('이어서', '이어하기')) return pass('', true);
         if (!open()) return;
         const result = judgeQuiz(list, quiz.slice(1), truth, previous);
         if (result === 'pass') pass(said); else if (result) lose(result, said);
