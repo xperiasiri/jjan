@@ -64,6 +64,7 @@ export default {
         const n = list.map(numberIn).find((x) => x !== null);
         if (n !== undefined) guess(n);
       },
+      isAnswer: (list) => { const n = numberIn(list[0]); return n >= low && n <= high; },
       unmount: () => sound.hush()
     };
   }

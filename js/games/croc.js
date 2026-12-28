@@ -73,6 +73,7 @@ export default {
       h('p', { class: 'muted' }, '이빨을 하나 누르고 폰을 옆 사람에게 넘기세요. 함정은 하나뿐이에요.'),
       info, open, shut, penalty, choices, again);
     return {
+      isAnswer: (list) => numberIn(list[0]) !== null,
       command({ has, list }) {
         if (has('다시', '한판')) return reset();
         const n = list.map(numberIn).find((x) => x !== null);

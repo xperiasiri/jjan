@@ -81,6 +81,7 @@ export default {
       info.textContent = '이 휴대폰에서는 3D 화면을 열 수 없어요.';
     });
     return {
+      isAnswer: (list) => numberIn(list[0]) !== null,
       command({ has, list }) {
         if (has('다시', '한판')) return reset();
         const n = list.map(numberIn).find((x) => x !== null);

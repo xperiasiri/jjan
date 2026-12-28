@@ -74,6 +74,23 @@ export function numberIn(text) {
   return digits ? Number(digits[digits.length - 1]) : null;
 }
 
+/**
+ * 안드로이드는 이어서 한 말을 앞말에 붙여 "57 30" 처럼 보낸다. 이미 쓴 말(spent)을 떼고 새로 한 말만 남긴다.
+ * 새로 한 말이 없으면 null. same: 이미 쓴 결과와 같은 칸인지, elapsed: 그 말을 쓴 뒤 지난 시간(ms)
+ */
+export function freshSpeech(list, spent, same, elapsed) {
+  if (!spent) return list;
+  if (list[0] === spent) return same || elapsed < 1500 ? null : list;
+  if (!list[0].startsWith(spent)) return same ? null : list;
+  const rest = list.filter((t) => t.startsWith(spent)).map((t) => t.slice(spent.length));
+  // "오십" 이 "오십칠" 로 고쳐진 것은 새로 한 말이 아니다. 띄어 썼거나 "5730" 처럼 숫자가 두 자리 이상 붙었을 때만 새 말로 본다
+  const added = /^[\s,.]+\S/.test(rest[0]) || (/\d\d$/.test(spent) && /^\d\d/.test(rest[0]));
+  // 곧바로 한 글자만 붙은 것은 "오십 칠" 처럼 앞말이 마저 들린 것이다
+  const tail = rest[0].trim().length < 2 && elapsed < 1000;
+  if (!added || tail) return same || elapsed < 1500 ? null : list;
+  return rest.map((t) => t.replace(/^[\s,.]+/, '')).filter(Boolean);
+}
+
 const ALIAS = { 이수: '총신대입구', 당고개: '불암산', 뚝섬유원지: '자양' };
 
 export const normStation = (v) => v

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials } from '../js/logic.js';
+import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { TWO, THREE } from '../js/initials.js';
 
@@ -133,4 +133,19 @@ test('초성 듣고 판정하기', () => {
   assert.equal(hear(['야 빨리 말해']), null);
   assert.equal(hear(['OK']), null);
   assert.deepEqual(hear(['비 행기'], 'ㅂㅎㄱ'), { word: '비행기', result: 'ok' });
+});
+
+test('이어서 한 말만 골라낸다', () => {
+  const f = freshSpeech;
+  assert.deepEqual(f(['57'], '', false, 0), ['57']);
+  assert.deepEqual(f(['57 30'], '57', true, 600), ['30']);
+  assert.deepEqual(f(['5730'], '57', true, 600), ['30']);
+  assert.deepEqual(f(['오십칠 삼십', '오십칠 삼심'], '오십칠', false, 600), ['삼십', '삼심']);
+  assert.deepEqual(f(['20 45'], '20', true, 50), ['45']);
+  assert.equal(f(['오십 칠'], '오십', true, 200), null);
+  assert.equal(f(['오십칠'], '오십', true, 900), null);
+  assert.equal(f(['57'], '57', true, 5000), null);
+  assert.equal(f(['57'], '57', false, 500), null);
+  assert.deepEqual(f(['30'], '57', false, 100), ['30']);
+  assert.equal(f(['97'], '57', true, 500), null);
 });

@@ -39,7 +39,7 @@ const voice = createVoice(onSpeech, (on, message) => {
 }, (ready) => {
   micEl.textContent = ready ? '지금 말하세요' : '잠깐만요…';
   micEl.classList.toggle('ready', ready);
-});
+}, (list) => !wheelOpen && !!current?.isAnswer?.(list));
 
 function ordered() {
   const saved = store.get('order', []);

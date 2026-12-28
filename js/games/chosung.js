@@ -113,6 +113,7 @@ export default {
 
     setup();
     return {
+      isAnswer: (list) => stage === 'play' && hearInitials(list, letters, used)?.result === 'ok',
       command({ has, list }) {
         if (stage === 'setup') {
           if (has('두글자', '2글자')) { size = '2'; return setup(); }
