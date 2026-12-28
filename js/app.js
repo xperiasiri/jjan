@@ -147,7 +147,6 @@ function settings() {
     h('p', { class: 'muted' }, '새 버전이 올라오면 앱 위쪽에 업데이트 버튼이 떠요. 앱을 닫아 둔 동안의 알림은 휴대폰 상황에 따라 늦거나 안 올 수 있어요.'),
     button('알림 켜기', async () => { status.textContent = await enableAlerts(); }, 'lime'),
     status,
-    h('p', { class: 'muted' }, '아파트 게임의 구호는 AI로 만든 목소리예요. (Supertonic 3)'),
     h('p', { class: 'muted' }, '버전 ' + (store.get('version', '') || '확인 중')));
 }
 
