@@ -81,7 +81,12 @@ export function numberIn(text) {
 export function freshSpeech(list, spent, same, elapsed) {
   if (!spent) return list;
   if (list[0] === spent) return same || elapsed < 1500 ? null : list;
-  if (!list[0].startsWith(spent)) return same ? null : list;
+  if (!list[0].startsWith(spent)) {
+    if (!same) return list;
+    // "빨강" 이 "빨간색" 으로 고쳐진 뒤에 이어진 말("빨간색 파랑")은 낱말 수로 앞말을 떼어 낸다
+    const count = spent.split(/\s+/).length, more = list.map((t) => t.split(/\s+/).slice(count).join(' ')).filter((t) => t.length > 1);
+    return more.length ? more : null;
+  }
   const rest = list.filter((t) => t.startsWith(spent)).map((t) => t.slice(spent.length));
   // "오십" 이 "오십칠" 로 고쳐진 것은 새로 한 말이 아니다. 띄어 썼거나 "5730" 처럼 숫자가 두 자리 이상 붙었을 때만 새 말로 본다
   const added = /^[\s,.]+\S/.test(rest[0]) || (/\d\d$/.test(spent) && /^\d\d/.test(rest[0]));
@@ -287,9 +292,28 @@ export function saidColor(text) {
   const spots = Object.entries(HUES).map(([name, words]) => [t.search(words), name]).filter(([at]) => at >= 0);
   return spots.sort((a, b) => a[0] - b[0])[0]?.[1] || '';
 }
+const jamo = (text) => [...text.normalize('NFD')];
+function distance(a, b) {
+  let row = b.map((_, j) => j + 1);
+  a.forEach((x, i) => {
+    let corner = i, side = i + 1;
+    row = row.map((up, j) => { const v = Math.min(up + 1, side + 1, corner + (x !== b[j])); corner = up; side = v; return v; });
+  });
+  return row[row.length - 1];
+}
+/** 소리가 자모 하나만 다른 색 이름. 예: 사랑→파랑, 초롱→초록, 한양→하양 */
+export function nearColor(text) {
+  const names = { 빨강: ['빨강', '빨간'], 파랑: ['파랑', '파란'], 노랑: ['노랑', '노란'], 초록: ['초록'], 보라: ['보라'], 하양: ['하양', '하얀'] };
+  for (const word of text.split(/\s+/)) {
+    const said = jamo(word.replace(/색?(이요|이에요|요)?$/, ''));
+    for (const [name, forms] of Object.entries(names)) if (forms.some((f) => distance(said, jamo(f)) <= 1)) return name;
+  }
+  return '';
+}
 /** 'pass', 함정에 걸리면 trapName, 다른 색이면 'other', 색이 아닌 말이면 null */
 export function judgeColor(list, answer, trap, trapName) {
-  const said = list.map(saidColor).filter(Boolean);
+  let said = list.map(saidColor).filter(Boolean);
+  if (!said.length) said = list.map(nearColor).filter(Boolean); // "사랑" 처럼 비슷한 말로 잘못 적힌 것
   if (!said.length) return null;
   if (said.includes(answer)) return 'pass';
   return said[0] === trap ? trapName : 'other';

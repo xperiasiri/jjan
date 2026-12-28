@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, judgeColor, shuffle } from '../js/logic.js';
+import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, judgeColor, nearColor, shuffle } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { TWO, THREE } from '../js/initials.js';
 
@@ -203,4 +203,15 @@ test('색깔 함정 판정', () => {
   assert.equal(judgeColor(['노란색'], '파랑', '빨강', 'word'), 'other');
   assert.equal(judgeColor(['흰색'], '하양', '빨강', 'ink'), 'pass');
   assert.equal(judgeColor(['어'], '파랑', '빨강', 'word'), null);
+});
+
+test('색 이름이 비슷한 말로 잘못 적혀도 알아듣는다', () => {
+  const cases = { 사랑: '파랑', 너랑: '노랑', 초롱: '초록', 한양: '하양', 발강: '빨강', 보라색이요: '보라', 잠깐: '', 뭐지: '', 하나: '' };
+  for (const [said, name] of Object.entries(cases)) assert.equal(nearColor(said), name, said);
+  assert.equal(judgeColor(['사랑'], '파랑', '빨강', 'word'), 'pass');
+});
+test('앞사람 말이 고쳐진 뒤에 이어진 말도 새 말로 듣는다', () => {
+  assert.deepEqual(freshSpeech(['빨간색 파랑'], '빨강', true, 2500), ['파랑']);
+  assert.equal(freshSpeech(['빨간색'], '빨강', true, 300), null);
+  assert.deepEqual(freshSpeech(['57 30'], '오십칠', true, 2000), ['30']);
 });

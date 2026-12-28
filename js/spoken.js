@@ -8,7 +8,7 @@ import { h, art, button, penaltyButton, stepper, sound, players, store } from '.
 export function spokenGame(root, voice, game) {
   const key = (name) => `${game.id}-${name}`, why = { late: '시간 초과!', friends: '친구들이 걸렸대요!', ...game.why };
   let seconds = store.get(key('time'), game.seconds[0]), byVoice = store.get(key('voice'), true);
-  let stage = 'setup', turn = 0, lap = 0, quiz = null, asked = 0, heard = false, timers = [];
+  let stage = 'setup', turn = 0, lap = 0, quiz = null, asked = 0, heard = false, timers = [], hearingText = null;
   const show = (...parts) => root.replaceChildren(...parts.filter(Boolean));
   const halt = () => { timers.forEach(clearTimeout); timers = []; };
   const later = (f, ms) => timers.push(setTimeout(f, ms));
@@ -34,19 +34,22 @@ export function spokenGame(root, voice, game) {
       }, 'green'));
   }
   /** 마이크가 켜질 시간을 벌면서 첫 사람이 준비하게 한다 */
-  function ready() {
+  function ready(message = '') {
     halt(); stage = 'ready';
-    show(title(), h('div', { class: 'card fill' }, h('div', { class: 'huge' }, `${turn + 1}번`), h('p', {}, '준비되면 문제 보기를 누르세요'), h('p', { class: 'muted' }, `문제가 뜨면 ${+limit().toFixed(1)}초 안에 답해야 해요`)),
-      button('문제 보기', ask, 'green tall'), button('설정으로', setup, 'dark'));
+    show(title(), h('div', { class: 'card fill' }, h('div', { class: 'huge' }, `${turn + 1}번`), h('p', {}, message || '준비되면 문제 보기를 누르세요'), h('p', { class: 'muted' }, `문제가 뜨면 ${+limit().toFixed(1)}초 안에 답해야 해요`)),
+      button('문제 보기', () => ask(), 'green tall'), button('설정으로', setup, 'dark'));
   }
-  function ask() {
+  function ask(tries = 0) {
     halt();
+    // 마이크가 다시 켜지는 중이면 잠깐 기다렸다가 문제를 낸다
+    if (listening() && voice.ready === false && tries < 15) { stage = 'wait'; return later(() => ask(tries + 1), 100); }
+    voice.mark?.();
     quiz = game.ask(); heard = false; stage = 'ask'; asked = performance.now();
     const time = limit();
     show(h('p', { class: 'turn' }, h('b', {}, `${turn + 1}번`), ' 차례'),
       h('div', { class: 'quiz-order ' + (quiz.look || (quiz.yes ? 'yes' : 'no')) }, quiz.order),
       quiz.body, h('div', { class: 'quiz-time' }, h('i', { style: `animation-duration:${time}s` })),
-      listening() ? h('p', { class: 'muted center' }, '지금 말하세요!')
+      listening() ? hearingText = h('p', { class: 'quiz-hearing', role: 'status' }, '지금 말하세요!')
         : h('div', { class: 'row' }, button('통과', () => pass(''), 'green tall'), button('걸렸다', () => lose('friends'), 'red tall')));
     sound.beep(quiz.yes ? 990 : 420, 0, 0.12, quiz.yes ? 'triangle' : 'square');
     later(timeUp, time * 1000);
@@ -56,7 +59,12 @@ export function spokenGame(root, voice, game) {
     navigator.vibrate?.(200);
     if (!listening()) return; // 버튼으로 친구들이 정한다
     stage = 'late'; // 시간 안에 시작한 말은 결과가 늦게 와도 기다린다
-    later(() => lose('late'), heard ? 2500 : 900);
+    later(silent, heard ? 2500 : 1400);
+  }
+  function silent() {
+    // 마이크가 꺼져 있었다면 말을 안 한 게 아닐 수 있다
+    if (voice.ready === false) return ready('마이크가 잠깐 끊겼어요. 다시 해 볼게요!');
+    lose('late');
   }
   /** overruled: 걸렸다고 했지만 실제로는 맞아서 친구들이 이어하기를 눌렀을 때. 잘못 들은 말은 버린다 */
   function pass(said, overruled = false) {
@@ -76,7 +84,7 @@ export function spokenGame(root, voice, game) {
     show(title(), h('div', { class: 'card fill bad' }, h('div', { class: 'huge' }, `${turn + 1}번 당첨!`), h('p', {}, why[reason]), said ? h('p', {}, `들은 말: “${said}”`) : null,
       h('p', { class: 'quiz-was' }, quiz.was, quiz.right ? h('br') : null, quiz.right ? `정답: ${quiz.right}` : null)),
       button(`맞았어요! ${(turn + 1) % players() + 1}번으로 이어하기`, () => pass('', true), 'yellow'),
-      penaltyButton(), byVoice ? button(`${turn + 1}번이 다시 하기`, ready) : null,
+      penaltyButton(), byVoice ? button(`${turn + 1}번이 다시 하기`, () => ready()) : null,
       button('한 판 더', restart, 'green'), button('설정으로', setup, 'dark'));
   }
   const open = () => listening() && (stage === 'ask' || stage === 'late') && performance.now() - asked > 350; // 문제가 뜨기 전에 하던 말은 답이 아니다
@@ -84,10 +92,12 @@ export function spokenGame(root, voice, game) {
   return {
     isAnswer: (list) => open() && game.known(list),
     /** 아직 말하는 중 */
-    hearing() {
-      if (!open() || heard) return;
+    hearing(list) {
+      if (!open()) return;
+      if (hearingText) hearingText.textContent = `듣는 중: “${list[0]}”`;
+      if (heard) return;
       heard = true;
-      if (stage === 'late') { halt(); later(() => lose('late'), 2500); }
+      if (stage === 'late') { halt(); later(silent, 2500); }
     },
     command({ list, said, has }) {
       if (stage === 'over' && has('이어서', '이어하기')) return pass('', true);

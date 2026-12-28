@@ -1,39 +1,35 @@
 import { h, art, button, penaltyButton, stepper, sound, players, store } from '../core.js';
-import { numberIn } from '../logic.js';
 
+// 몇을 더했는지 아무도 모르게 하는 게임이라, 소리·진동·화면이 +1, +2, +3 모두 똑같다. 말로 하면 들통나서 음성 입력도 없다
 export default {
-  id: 'count31', name: '31 카운트', desc: '안 보이는 베스킨라빈스', color: '#d9a6ff',
-  hint: '“하나”, “둘”, “셋” 중에 말하세요. “다시”',
+  id: 'count31', name: '히든 배스킨라빈스', desc: '숫자가 안 보이는 31', color: '#d9a6ff', alias: ['베스킨라빈스', '배스킨라빈스', '히든'],
+  hint: '몰래 눌러야 해서 말로는 안 돼요. “다시”',
   mount(root) {
-    let goal = store.get('count-goal', 31), hide = store.get('count-hide', true);
-    let total = 0, turn = 0, log = [], playing = false, locked = 0, ui = {};
+    let goal = store.get('count-goal', 31), total = 0, turn = 0, log = [], playing = false, locked = 0, ui = {};
+    const title = () => h('h1', {}, '히든 배스킨라빈스');
 
     function setup() {
       playing = false;
-      const title = h('h1', {}, `${goal} 카운트`);
-      const modes = h('div', { class: 'row' }, [[true, '숫자 숨기기', '몇까지 셌는지 기억!'], [false, '숫자 보이기', '처음 하는 사람용']].map(([value, label, note]) => h('button', {
-        class: 'btn choice' + (value === hide ? ' on' : ''), type: 'button', 'aria-pressed': String(value === hide),
-        onclick: () => { hide = value; store.set('count-hide', value); setup(); }
-      }, label, h('small', {}, note))));
-      root.replaceChildren(title, art('count31', 150),
-        h('p', { class: 'muted center' }, '차례마다 +1, +2, +3 중 하나를 누르고 넘기세요. 목표 숫자에 닿으면 당첨!'),
-        stepper({ value: goal, min: 10, max: 99, label: '목표 숫자', onchange: (n) => { goal = n; store.set('count-goal', n); title.textContent = `${n} 카운트`; } }),
-        modes, button('시작하기', begin, 'green'));
+      root.replaceChildren(title(), art('count31', 150),
+        h('p', { class: 'muted center' }, '차례마다 +1, +2, +3 중 하나를 몰래 누르고 넘기세요. 지금 몇인지는 아무도 몰라요. 목표 숫자를 채운 사람이 당첨!'),
+        h('p', { class: 'muted center' }, '목표 숫자'),
+        stepper({ value: goal, min: 10, max: 99, label: '목표 숫자', onchange: (n) => { goal = n; store.set('count-goal', n); } }),
+        button('시작하기', begin, 'green'));
     }
     function begin() {
       sound.unlock();
       total = turn = 0; log = []; playing = true; locked = Date.now() + 300;
       ui = {
         turn: h('p', { class: 'turn', role: 'status' }), number: h('div', { class: 'count-number' }),
-        adds: h('div', { class: 'row count-adds' }, [1, 2, 3].map((n) => h('button', { class: 'btn ' + ['blue', 'yellow', 'red'][n - 1], type: 'button', onclick: () => add(n) }, '+' + n))),
-        end: h('div', { class: 'panel' }, button('처음부터 다시', setup, 'dark'))
+        adds: h('div', { class: 'row count-adds' }, [1, 2, 3].map((n) => h('button', { class: 'btn', type: 'button', onclick: () => add(n) }, '+' + n))),
+        end: h('div', { class: 'panel' }, h('p', { class: 'muted center' }, `${goal}을 채우면 당첨! 손으로 가리고 누르세요`), button('처음부터 다시', setup, 'dark'))
       };
-      root.replaceChildren(h('h1', {}, `${goal} 카운트`), ui.turn, ui.number, ui.adds, ui.end);
+      root.replaceChildren(title(), ui.turn, ui.number, ui.adds, ui.end);
       draw();
     }
     function draw() {
       ui.turn.replaceChildren('지금 차례: ', h('b', {}, `${turn + 1}번`));
-      ui.number.textContent = hide ? '?' : total;
+      ui.number.textContent = '?';
       ui.number.classList.remove('bump');
       void ui.number.offsetWidth; // 애니메이션을 처음부터 다시
       ui.number.classList.add('bump');
@@ -46,9 +42,9 @@ export default {
       total = Math.min(goal, total + n);
       if (total >= goal) return lose();
       turn = (turn + 1) % players();
-      // 더한 만큼 울려서, 화면을 못 본 사람도 몇을 더했는지 들린다
-      for (let i = 0; i < n; i++) sound.beep(660, i * 0.09, 0.07, 'triangle');
+      sound.beep(660, 0, 0.09, 'triangle'); sound.beep(990, 0.09, 0.12, 'triangle');
       navigator.vibrate?.(25);
+      document.activeElement?.blur(); // 누른 버튼에 테두리가 남지 않게
       draw();
     }
     function lose() {
@@ -61,22 +57,9 @@ export default {
       let sum = 0;
       const story = log.map(([who, n]) => { sum = Math.min(goal, sum + n); return `${who + 1}번 +${n} → ${sum}`; });
       ui.end.replaceChildren(penaltyButton(), button('한 판 더', begin, 'green'), button('숫자 바꾸기', setup, 'dark'),
-        h('p', { class: 'muted used' }, '지나온 숫자: ' + story.join(', ')));
+        h('p', { class: 'muted used' }, '이제 공개! ' + story.join(', ')));
     }
-    /** "둘", "플러스 이", "+2" → 2 */
-    const spoken = (list) => {
-      const n = numberIn(list[0].replace(/플러스|더하기|\+/g, ''));
-      return n >= 1 && n <= 3 ? n : 0;
-    };
     setup();
-    return {
-      isAnswer: (list) => playing && spoken(list) > 0,
-      command({ has, list }) {
-        if (has('다시', '한판')) return playing ? setup() : begin();
-        if (!playing) { if (has('시작')) begin(); return; }
-        const n = spoken(list);
-        if (n) add(n);
-      }
-    };
+    return { command({ has }) { if (has('다시', '한판')) { if (playing) setup(); else begin(); } } };
   }
 };

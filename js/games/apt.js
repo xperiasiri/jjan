@@ -20,7 +20,7 @@ export default {
   id: 'apt', name: '아파트 게임', desc: '박자 후 층수 공개', color: '#ffc94d',
   hint: '“시작”',
   mount(root) {
-    let timers = [], chant = null, player = null, recorder = null, stream = null, alive = true;
+    let timers = [], hushBeat = null, chant = null, player = null, recorder = null, stream = null, alive = true;
     const floor = h('div', { class: 'floor' }, '준비');
     const range = h('p', { class: 'muted center' });
     const status = h('p', { class: 'muted center', role: 'status' });
@@ -38,13 +38,14 @@ export default {
     const later = (fn, ms) => timers.push(setTimeout(fn, ms));
     const stop = () => {
       timers.forEach(clearTimeout); timers = [];
-      sound.hush();
+      sound.hush(); hushBeat?.(); hushBeat = null;
       if (player) { player.onended = null; player.pause(); URL.revokeObjectURL(player.src); player = null; }
     };
     /** 층수만 알려 준다. 세는 건 사람들이 직접 한다 */
     function reveal() {
       const f = rand(1, players() * 2);
-      sound.beep(880, 0, 0.5);
+      sound.beep(880, 0, 0.25);
+      sound.say(`${f}층!`);
       navigator.vibrate?.(200);
       floor.textContent = f + '층!';
       floor.classList.add('result');
@@ -67,15 +68,13 @@ export default {
         player.play().catch(reveal);
         return;
       }
-      // 사람이 직접 외치는 빠르기: "아파트" 한 번에 1초씩 네 번
-      status.textContent = '다 같이 “아파트” 네 번!';
-      const shout = 1000;
-      for (let i = 0; i < 4; i++) {
-        ['아', '아파', '아파트'].forEach((text, k) => later(() => syllables(text), i * shout + k * 220));
-        later(() => sound.clap(), i * shout);
-        later(() => sound.clap(), i * shout + 440);
-      }
-      later(reveal, shout * 4 + 300);
+      // "아파트" 한 번은 두 박: 아(반 박) 파(반 박) 트(한 박). 네 번을 같은 빠르기로 잇는다
+      status.textContent = '준비 네 번 뒤에 다 같이 “아파트” 네 번!';
+      const unit = 60000 / 144 / 2, lead = 120;
+      hushBeat = sound.aptBeat(unit / 1000, 4, lead / 1000);
+      ['하나', '둘', '셋', '넷'].forEach((text, i) => later(() => syllables(text), lead + i * 2 * unit));
+      for (let n = 0; n < 4; n++) ['아', '아파', '아파트'].forEach((text, k) => later(() => syllables(text), lead + (8 + n * 4 + k) * unit));
+      later(reveal, lead + 24 * unit);
     }
     async function begin() {
       stop();

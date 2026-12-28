@@ -31,14 +31,14 @@ export default {
       const total = players() * each;
       left = Array(players()).fill(each); turn = moved = at = found = 0; hits = []; queue = [];
       bad = new Set(shuffle(Array.from({ length: total }, (_, i) => i)).slice(0, mines));
-      const tiles = Array.from({ length: total }, (_, i) => h('div', { class: 'tile' }, String(i + 1)));
+      const tiles = Array.from({ length: total }, (_, i) => h('div', { class: 'tile' }, h('span', {}, String(i + 1))));
       ui = {
         tiles, turn: h('p', { class: 'turn', role: 'status' }), people: h('div', { class: 'mine-people' }),
         go: button('전진', () => say(['go']), 'lime tall'), pass: button('통과', () => say(['pass']), 'blue tall'),
         end: h('div', { class: 'panel' }, button('처음부터 다시', setup, 'dark'))
       };
       ui.moves = h('div', { class: 'row' }, ui.go, ui.pass);
-      root.replaceChildren(h('h1', {}, '지뢰 밟기'), ui.turn, h('div', { class: 'tiles' + (total > 30 ? ' many' : ''), style: `--n:${total > 40 ? 8 : total > 20 ? 6 : 5}` }, tiles), ui.people, ui.moves, ui.end);
+      root.replaceChildren(h('h1', {}, '지뢰 밟기'), ui.turn, h('div', { class: 'tiles' + (total > 30 ? ' many' : ''), style: `--n:${total > 42 ? 8 : total > 30 ? 7 : total > 20 ? 6 : 5}` }, tiles), ui.people, ui.moves, ui.end);
       stage = 'play';
       draw();
     }
@@ -73,7 +73,7 @@ export default {
         at++;
         if (mine) return boom(tile);
         tile.classList.add('safe');
-        tile.textContent = `${turn + 1}번`;
+        tile.firstChild.textContent = `${turn + 1}번`;
         sound.beep(780, 0, 0.12, 'triangle');
         navigator.vibrate?.(25);
         stage = 'play';
@@ -99,7 +99,11 @@ export default {
     function boom(tile) {
       stage = 'boom'; queue = [];
       found++; hits.push(turn + 1);
-      tile.classList.add('mine'); tile.textContent = '💥';
+      tile.classList.add('mine'); tile.firstChild.textContent = '';
+      const blast = h('div', { class: 'blast' }, h('img', { src: 'img/mineboom.jpg', alt: '' }));
+      root.append(blast);
+      later(() => blast.remove(), 1500);
+      tile.parentElement.classList.add('quake');
       sound.puff(0.5); sound.clap(); sound.buzz();
       navigator.vibrate?.([400, 80, 300]);
       draw();
@@ -109,6 +113,7 @@ export default {
       if (rest) {
         ui.end.replaceChildren(h('p', { class: 'muted center' }, `남은 지뢰 ${rest}개`), penaltyButton(), button('이어서 하기', () => {
           ui.moves.hidden = false;
+          tile.parentElement.classList.remove('quake');
           ui.end.replaceChildren(button('처음부터 다시', setup, 'dark'));
           hand();
         }, 'green'), button('처음부터 다시', setup, 'dark'));

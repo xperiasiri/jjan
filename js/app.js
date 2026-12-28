@@ -1,4 +1,4 @@
-import { h, art, button, store, sound, createVoice, playerStepper } from './core.js';
+import { h, art, button, store, sound, createVoice, playerStepper, VOICES } from './core.js';
 import { headCount } from './logic.js';
 import liar from './games/liar.js';
 import apt from './games/apt.js';
@@ -121,6 +121,7 @@ function home() {
   headStepper = playerStepper();
   view.append(
     h('header', { class: 'hero' }, art('hero', 104), h('div', {}, h('h1', { class: 'title' }, '짠짠'), h('p', { class: 'muted' }, '술자리 게임 모음'))),
+    ...[installCard()].filter(Boolean),
     headStepper.el,
     h('div', { class: 'grid' }, ordered().map((g) => h('button', { class: 'game', style: `--c:${g.color}`, onclick: () => { sound.unlock(); go(g.id); } },
       h('img', { src: `img/${g.id}.jpg`, alt: '', width: 140, height: 105 }),
@@ -159,20 +160,45 @@ function settings() {
     h('p', { class: 'muted' }, '버전 ' + (store.get('version', '') || '확인 중')));
 }
 
-/** 휴대폰에 설치된 한국어 목소리 중에서 고른다 */
 function voicePicker() {
-  const select = h('select', { class: 'text', 'aria-label': '읽어 주는 목소리' });
-  const box = h('div', {}, h('h2', {}, '읽어 주는 목소리'), h('div', { class: 'row' }, select, button('미리 듣기', () => sound.say('아파트 게임, 칠 층!'), 'small')));
-  const fill = () => {
-    const voices = sound.koreanVoices();
-    box.hidden = voices.length < 2; // 하나뿐이면 골라도 똑같다
-    select.replaceChildren(h('option', { value: '' }, '자동'), ...voices.map((v, i) => h('option', { value: v.name }, `목소리 ${i + 1} · ${v.name}`)));
-    select.value = store.get('voice-name', '');
+  const select = h('select', { class: 'text', 'aria-label': '읽어 주는 목소리' }, Object.entries(VOICES).map(([id, [name]]) => h('option', { value: id }, name)), h('option', { value: 'random' }, '매번 다르게'));
+  select.value = store.get('voice-style', 'normal');
+  const listen = () => { sound.hush(); sound.say('아파트 게임, 칠 층!', select.value); };
+  select.onchange = () => { store.set('voice-style', select.value); listen(); };
+  return h('div', {}, h('h2', {}, '읽어 주는 목소리'), h('div', { class: 'row' }, select, button('듣기', listen, 'small')));
+}
+
+// ---- 설치 ----
+let installEvent = null;
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
+window.addEventListener('appinstalled', () => { installEvent = null; document.querySelector('.install')?.remove(); });
+
+/** 앱으로 설치하는 버튼. 이미 앱으로 열었으면 없다 */
+function installCard() {
+  if (installed()) return null;
+  const agent = navigator.userAgent, android = /Android/i.test(agent), apple = /iPhone|iPad/i.test(agent);
+  const inside = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|; wv\)/i.test(agent); // 다른 앱 안의 작은 창
+  const guide = h('p', { class: 'install-guide', role: 'status', hidden: true });
+  const tell = (text) => { guide.textContent = text; guide.hidden = false; };
+  const act = async () => {
+    if (installEvent) {
+      const event = installEvent;
+      installEvent = null; // 설치 창은 한 번만 띄울 수 있다
+      event.prompt();
+      const { outcome } = await event.userChoice;
+      return tell(outcome === 'accepted' ? '설치하고 있어요. 잠시 뒤 홈 화면을 보세요!' : '나중에 설치하려면 Chrome 메뉴(⋮)에서 “홈 화면에 추가”를 누르세요.');
+    }
+    if (inside && android) {
+      tell('Chrome으로 여는 중이에요. 안 열리면 이 창의 메뉴에서 “다른 브라우저로 열기”를 누르세요.');
+      location.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+      return;
+    }
+    tell(apple ? 'Safari로 연 다음, 공유 버튼을 누르고 “홈 화면에 추가”를 고르세요.'
+      : android ? 'Chrome 오른쪽 위 메뉴(⋮)에서 “홈 화면에 추가”를 누르세요. 이미 설치했다면 홈 화면의 짠짠 아이콘으로 여세요.'
+        : 'Chrome 주소창 오른쪽의 설치 아이콘을 누르세요.');
   };
-  fill();
-  window.speechSynthesis?.addEventListener('voiceschanged', fill, { once: true });
-  select.onchange = () => store.set('voice-name', select.value);
-  return box;
+  return h('div', { class: 'install' }, button(inside && android ? 'Chrome으로 열어서 설치하기' : '📲 앱으로 설치하기', act, 'lime'), guide);
 }
 
 async function enableAlerts() {
@@ -203,7 +229,7 @@ function onSpeech(list) {
     if (has('설정')) return go('settings');
     const n = headCount(said);
     if (n) return headStepper.set(n);
-    const game = GAMES.find((g) => has(plain(g.name), plain(g.name.replace(/ ?게임/, ''))));
+    const game = GAMES.find((g) => has(plain(g.name), plain(g.name.replace(/ ?게임/, '')), ...(g.alias || [])));
     if (game) go(game.id);
   } else current?.command?.({ list, said, text, has });
 }

@@ -1,6 +1,6 @@
 // 소리, 음성인식, 저장, 화면 요소 도우미
 
-import { freshSpeech } from './logic.js';
+import { freshSpeech, pick } from './logic.js';
 
 /** h('button', {class:'btn', onclick}, '글자') */
 export function h(tag, props = {}, ...children) {
@@ -34,6 +34,9 @@ const GALLOP = [
   [B, 2], [B, 1], [B, 1], [B, 2], [B, 1], [B, 1], [E, 2], [F, 2], [G, 2], [E, 1], [G, 1],
   [HB, 5], [A, 1], [G, 1], [F, 1], [E, 2], [G, 2], [E, 2], [B, 1], [B, 1]
 ];
+
+/** 읽어 주는 목소리: [이름, 높이, 빠르기] */
+export const VOICES = { normal: ['기본', 1, 1.1], high: ['높고 발랄하게', 1.7, 1.2], low: ['굵고 낮게', 0.4, 0.95], fast: ['빠르게', 1.2, 1.7], slow: ['느릿느릿', 0.8, 0.65] };
 
 let ac;
 export const sound = {
@@ -89,7 +92,7 @@ export const sound = {
     source.start();
   },
   /** 손뼉 소리: 짧은 잡음 */
-  clap(delay = 0) {
+  clap(delay = 0, out = null) {
     this.unlock();
     if (!ac) return;
     const length = Math.floor(ac.sampleRate * 0.12);
@@ -100,7 +103,7 @@ export const sound = {
     const filter = ac.createBiquadFilter();
     filter.type = 'bandpass'; filter.frequency.value = 1500; filter.Q.value = 0.8;
     source.buffer = buffer;
-    source.connect(filter); filter.connect(ac.destination);
+    source.connect(filter); filter.connect(out || ac.destination);
     source.start(ac.currentTime + delay);
   },
   /** 경주 음악. 한 바퀴 돌 때마다 조금씩 빨라진다. 돌려주는 함수를 부르면 멈춘다 */
@@ -145,15 +148,39 @@ export const sound = {
   koreanVoices() {
     return (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.replace('_', '-').startsWith('ko'));
   },
-  say(text) {
+  /** 휴대폰은 목소리를 골라도 하나로만 읽는 일이 많아서, 높낮이와 빠르기로 다르게 들리게 한다 */
+  say(text, style = store.get('voice-style', 'normal')) {
     if (!window.speechSynthesis) return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR'; u.rate = 1.1;
-    const voices = this.koreanVoices();
-    const voice = voices.find((v) => v.name === store.get('voice-name', ''))
-      || voices.find((v) => /natural|neural|google/i.test(v.name)) || voices[0];
+    const u = new SpeechSynthesisUtterance(text), [, pitch, rate] = VOICES[style === 'random' ? pick(Object.keys(VOICES)) : style] || VOICES.normal;
+    u.lang = 'ko-KR'; u.pitch = pitch; u.rate = rate;
+    const voices = this.koreanVoices(), voice = voices.find((v) => /natural|neural|google/i.test(v.name)) || voices[0];
     if (voice) u.voice = voice;
     speechSynthesis.speak(u);
+  },
+  /**
+   * "아파트" 구호 박자. unit(초)은 8분음표 길이. 준비 네 번 뒤에 "아·파·트·쉬고"를 times 번 친다.
+   * 소리 장치의 시계로 한꺼번에 예약해서 화면이 바빠도 박자가 밀리지 않는다. 돌려주는 함수를 부르면 멈춘다
+   */
+  aptBeat(unit, times, lead) {
+    this.unlock();
+    if (!ac) return () => {};
+    const out = ac.createGain(), t0 = ac.currentTime + lead;
+    out.connect(ac.destination);
+    const hit = (at, freq, dur, volume, type = 'triangle', drop = 1) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, at); o.frequency.exponentialRampToValueAtTime(freq * drop, at + dur);
+      g.gain.setValueAtTime(volume, at); g.gain.exponentialRampToValueAtTime(0.001, at + dur);
+      o.connect(g); g.connect(out); o.start(at); o.stop(at + dur);
+    };
+    for (let i = 0; i < 4; i++) hit(t0 + i * 2 * unit, i === 3 ? 1400 : 1050, 0.07, 0.3, 'square');
+    for (let n = 0; n < times; n++) {
+      const at = t0 + (8 + n * 4) * unit;
+      hit(at, 190, 0.16, 0.8, 'triangle', 0.45); // 쿵: "아"
+      this.clap(at - ac.currentTime + 2 * unit, out); // 짝: "트"
+      for (const k of [0, 1, 2]) hit(at + k * unit, k === 2 ? 880 : 660, 0.06, 0.22); // 글자마다 똑
+    }
+    return () => out.disconnect();
   },
   hush() { window.speechSynthesis?.cancel(); }
 };
@@ -165,7 +192,7 @@ export const sound = {
  */
 export function createVoice(onResult, onState, onReady = () => {}, isAnswer = () => false, onHearing = () => {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null, wanted = false, timer = null, quick = 0;
+  let rec = null, wanted = false, ready = false, latest = '', timer = null, quick = 0;
   let last = { text: '', at: 0 };
   let pending = null, settle = null, at = -1, used = -1, raw = '', spent = '', spentAt = 0;
 
@@ -186,23 +213,24 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
     clearTimeout(timer); clearTimeout(settle);
     pending = null;
     if (rec) { rec.onstart = rec.onresult = rec.onerror = rec.onend = null; rec.abort(); rec = null; }
-    onReady(false);
+    onReady(ready = false);
     onState(false, message);
   }
   function run() {
     if (!wanted) return;
     const began = Date.now();
-    at = used = -1; spent = '';
+    at = used = -1; spent = latest = '';
     rec = new SR();
     rec.lang = 'ko-KR';
     rec.continuous = true;
     rec.interimResults = true;
     rec.maxAlternatives = 5;
-    rec.onstart = () => onReady(true);
+    rec.onstart = () => onReady(ready = true);
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const heard = Array.from(e.results[i]).map((a) => a.transcript.trim()).filter(Boolean);
         if (!heard.length || i < used) continue;
+        if (i >= at) latest = heard[0];
         const list = freshSpeech(heard, spent, i === used, Date.now() - spentAt);
         if (!list) continue; // 이미 써 버린 말
         if (i > at) flush(); // 앞 칸에 아직 안 쓴 말이 있으면 먼저 쓴다
@@ -222,7 +250,7 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
       else if (e.error === 'network') stop('음성인식은 인터넷 연결이 필요해요.');
     };
     rec.onend = () => {
-      onReady(false);
+      onReady(ready = false);
       flush();
       if (!wanted) return;
       quick = Date.now() - began < 300 ? quick + 1 : 0;
@@ -233,6 +261,13 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
   }
   return {
     get on() { return wanted; },
+    /** 마이크가 실제로 듣고 있나 */
+    get ready() { return ready; },
+    /** 지금까지 들린 말은 모두 지나간 말로 친다. 다음 사람 차례가 시작될 때 부른다 */
+    mark() {
+      clearTimeout(settle); pending = null;
+      if (at >= 0) { used = at; spent = raw = latest; spentAt = 0; } // 0: 앞사람과 같은 답도 새 말로 듣는다
+    },
     start() {
       if (!SR) return onState(false, '이 브라우저는 음성인식을 지원하지 않아요. Chrome에서 열어 주세요.');
       wanted = true; quick = 0;
