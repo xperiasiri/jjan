@@ -171,3 +171,7 @@ html { overflow-x: clip; }
   .wobble, .pop, .reveal, .croc-shut, .runner.run, .runner.stumble { animation: none; }
   .wheel-box { transition: none; }
 }
+
+.barrel { --w: min(100vw, 430px); display: block; width: var(--w); height: calc(var(--w) * 1.12); margin: -8px -18px 0; touch-action: pan-y; cursor: grab; }
+.barrel:active { cursor: grabbing; }
+.knife-dot { display: inline-block; width: 18px; height: 18px; margin-left: 8px; border-radius: 50%; border: 2px solid #fff; vertical-align: -3px; }
