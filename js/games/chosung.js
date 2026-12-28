@@ -1,4 +1,4 @@
-import { h, art, button, penaltyButton, sound, players, store } from '../core.js';
+import { h, art, button, penaltyButton, stepper, sound, players, store } from '../core.js';
 import { pick, initials, hearInitials, numberIn } from '../logic.js';
 import { TWO, THREE } from '../initials.js';
 
@@ -25,15 +25,11 @@ export default {
       const choose = (list, now, set) => h('div', { class: 'row' }, list.map(([value, label]) => h('button', {
         class: 'btn choice' + (value === now ? ' on' : ''), type: 'button', 'aria-pressed': String(value === now), onclick: () => { set(value); setup(); }
       }, label)));
-      const time = h('div', { class: 'big-label', role: 'status' }, seconds + '초');
-      const change = (d) => { setTime(seconds + d); time.textContent = seconds + '초'; };
       root.replaceChildren(h('h1', {}, '초성게임'), art('chosung', 140),
         h('p', { class: 'muted center' }, '차례대로 단어를 하나씩! 못 말하면 당첨이에요.'),
         choose(SIZES, size, (v) => { size = v; store.set('chosung-size', v); }),
         h('p', { class: 'muted center' }, '한 사람당 시간'),
-        h('div', { class: 'stepper' },
-          h('button', { type: 'button', 'aria-label': '시간 줄이기', onclick: () => change(-1) }, '▼'), time,
-          h('button', { type: 'button', 'aria-label': '시간 늘리기', onclick: () => change(1) }, '▲')),
+        stepper({ value: seconds, min: MIN, max: MAX, unit: '초', label: '시간', onchange: setTime }),
         button('시작!', () => { turn = 0; draw(); }, 'green'),
         h('p', { class: 'muted center' }, '음성 켜기를 누르면 말한 단어를 듣고 알아서 넘어가요.'));
     }

@@ -227,3 +227,10 @@ export function balloonRange(size, level) {
   const [min, max] = { short: [0.6, 2], normal: [1, 4], long: [2.5, 7] }[level];
   return [Math.max(2, Math.round(size * min)), Math.round(size * max)];
 }
+
+/** 목표에 가까운 순서(order)와 가장 멀었던 사람(losers). 똑같이 멀면 함께 당첨 */
+export function farthest(times, target) {
+  const miss = times.map((t) => Math.abs(t - target));
+  const worst = Math.max(...miss);
+  return { order: miss.map((_, i) => i).sort((a, b) => miss[a] - miss[b]), losers: miss.flatMap((m, i) => (m === worst ? [i] : [])) };
+}

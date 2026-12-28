@@ -242,6 +242,15 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
 
 export const players = () => store.get('players', 5);
 
+/** 숫자를 ▼▲ 로 바꾸는 막대 */
+export function stepper({ value, min, max, unit = '', label, onchange }) {
+  const shown = h('div', { class: 'big-label', role: 'status' }, value + unit);
+  const change = (d) => { value = Math.min(max, Math.max(min, value + d)); shown.textContent = value + unit; onchange(value); };
+  return h('div', { class: 'stepper' },
+    h('button', { type: 'button', 'aria-label': label + ' 줄이기', onclick: () => change(-1) }, '▼'), shown,
+    h('button', { type: 'button', 'aria-label': label + ' 늘리기', onclick: () => change(1) }, '▲'));
+}
+
 /** 인원 조절 막대 */
 export function playerStepper() {
   const label = h('div', { class: 'big-label' });

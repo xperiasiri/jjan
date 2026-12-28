@@ -185,3 +185,21 @@ html { overflow-x: clip; }
 .balloon { cursor: pointer; height: calc(var(--w) * .93); touch-action: manipulation; }
 .pump-row .lime { flex: 2; padding: 22px 14px; }
 .stepper button { min-height: 52px; }
+
+.huge-press { min-height: 190px; font-family: 'Black Han Sans', sans-serif; font-weight: 400; font-size: 58px; border-radius: 34px; touch-action: manipulation; user-select: none; }
+.seven-clock { height: 170px; display: flex; align-items: center; justify-content: center; font-family: 'Black Han Sans', sans-serif; font-size: 96px; color: #6fe3ff; font-variant-numeric: tabular-nums; }
+.seven-list { display: flex; flex-direction: column; gap: 8px; }
+.seven-row { display: flex; align-items: center; gap: 12px; background: #2a274a; border-radius: 14px; padding: 10px 16px; font-size: 20px; animation: pop .3s ease-out; }
+.seven-row span { flex: 1; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.seven-row small { width: 74px; text-align: right; color: #bdb9dd; font-size: 15px; }
+.seven-row.best { background: #2c5a44; }
+.seven-row.lost { background: #c4232f; font-size: 26px; }
+.seven-row.lost small { color: #fff; }
+.count-number { height: 210px; border-radius: 34px; background: #2a274a; display: flex; align-items: center; justify-content: center; font-family: 'Black Han Sans', sans-serif; font-size: 128px; color: #d9a6ff; }
+.count-number.bump { animation: bump .25s ease-out; }
+.count-number.hit { background: #c4232f; color: #fff; }
+.count-adds .btn { padding: 26px 0; font-size: 36px; color: #15132b; }
+@keyframes bump { from { transform: scale(.94); } 50% { transform: scale(1.03); } to { transform: none; } }
+.seven-list.many { gap: 4px; }
+.seven-list.many .seven-row { padding: 3px 14px; font-size: 17px; border-radius: 10px; }
+.seven-list.many .seven-row.lost { font-size: 20px; }

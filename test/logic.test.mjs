@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange } from '../js/logic.js';
+import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { TWO, THREE } from '../js/initials.js';
 
@@ -156,4 +156,9 @@ test('풍선이 터지는 범위', () => {
     assert.ok(min >= 2 && max > min, `${n} ${level}`);
   }
   assert.deepEqual(balloonRange(5, 'normal'), [5, 20]);
+});
+
+test('딱 7초: 가장 멀었던 사람', () => {
+  assert.deepEqual(farthest([7100, 5000, 8500, 7000], 7000), { order: [3, 0, 2, 1], losers: [1] });
+  assert.deepEqual(farthest([6000, 8000, 7000], 7000).losers, [0, 1]);
 });

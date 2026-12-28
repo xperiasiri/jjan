@@ -1,11 +1,11 @@
 // VERSION 은 tools/release.js 가 올린다. 이 값이 바뀌어야 휴대폰이 새 버전을 받는다.
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 const CACHE = 'jjan-' + VERSION;
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/core.js', 'js/logic.js', 'js/lines.js', 'js/topics.js',
-  'js/games/liar.js', 'js/games/apt.js', 'js/games/timer.js', 'js/games/wheel.js', 'js/games/subway.js', 'js/games/bomb.js', 'js/games/updown.js', 'js/games/croc.js', 'js/games/race.js', 'js/games/barrel.js', 'js/games/chosung.js', 'js/initials.js', 'js/games/balloon.js', 'js/stage3d.js', 'js/barrel3d.js', 'js/balloon3d.js', 'js/vendor/three.module.js', 'js/vendor/three.core.js',
-  'img/hero.jpg', 'img/liar.jpg', 'img/apt.jpg', 'img/timer.jpg', 'img/wheel.jpg', 'img/subway.jpg', 'img/bomb.jpg', 'img/boom.jpg', 'img/updown.jpg', 'img/croc.jpg', 'img/crocopen.webp', 'img/crocshut.webp', 'img/race.jpg', 'img/barrel.jpg', 'img/chosung.jpg', 'img/balloon.jpg', 'img/cups.jpg', 'img/cupssad.jpg',
+  'js/games/liar.js', 'js/games/apt.js', 'js/games/timer.js', 'js/games/wheel.js', 'js/games/subway.js', 'js/games/bomb.js', 'js/games/updown.js', 'js/games/croc.js', 'js/games/race.js', 'js/games/barrel.js', 'js/games/chosung.js', 'js/initials.js', 'js/games/balloon.js', 'js/games/seven.js', 'js/games/count31.js', 'js/stage3d.js', 'js/barrel3d.js', 'js/balloon3d.js', 'js/vendor/three.module.js', 'js/vendor/three.core.js',
+  'img/hero.jpg', 'img/liar.jpg', 'img/apt.jpg', 'img/timer.jpg', 'img/wheel.jpg', 'img/subway.jpg', 'img/bomb.jpg', 'img/boom.jpg', 'img/updown.jpg', 'img/croc.jpg', 'img/crocopen.webp', 'img/crocshut.webp', 'img/race.jpg', 'img/barrel.jpg', 'img/chosung.jpg', 'img/balloon.jpg', 'img/seven.jpg', 'img/count31.jpg', 'img/cups.jpg', 'img/cupssad.jpg',
   'img/icon-192.png', 'img/icon-512.png'
 ];
 
