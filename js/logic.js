@@ -267,15 +267,3 @@ export function judgeQuiz(list, answers, truth, previous = '') {
   return previous && bare(words.join('')) === previous ? 'copy' : 'pass';
 }
 export const quizKey = (text) => bare(text.split(/\s+/).filter((w) => !FILLER.test(squeeze(w))).join(''));
-
-/** 물 높이가 fill(0~1)인 컵이 넘치는 각도(라디안). 1.75 는 컵 높이, 0.82 는 입구 반지름 */
-export const cupLimit = (fill) => Math.atan((1 - fill) * 1.75 / 0.82);
-/**
- * 컵 안 쏟기: 바퀴 수(0부터)에 따른 물 높이와 저절로 흔들리는 각도(라디안).
- * 넘치는 각도의 몇 배로 흔들지로 난이도를 맞췄다. 세 바퀴째부터는 가만히 있으면 거의 쏟는다
- */
-export function cupRound(lap, size) {
-  const n = lap + (size > 7 ? 1 : 0), fills = [0.55, 0.62, 0.68, 0.73, 0.77, 0.81, 0.84, 0.87, 0.89];
-  const fill = fills[Math.min(n, fills.length - 1)];
-  return { fill, push: cupLimit(fill) * (0.6 + 0.16 * n) };
-}

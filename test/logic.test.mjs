@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, cupRound, shuffle } from '../js/logic.js';
+import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, shuffle } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { TWO, THREE } from '../js/initials.js';
 
@@ -186,7 +186,6 @@ test('문제마다 자기 정답을 알아듣는다', async () => {
     if (typeof a === 'string') assert.ok(judgeQuiz([a], answers, false) === 'truth', question + a);
   }
 });
-test('컵은 바퀴마다 물이 차오른다', () => {
-  for (let lap = 1; lap < 12; lap++) assert.ok(cupRound(lap, 5).fill >= cupRound(lap - 1, 5).fill && cupRound(lap, 5).fill < 1);
+test('섞어도 빠지는 것이 없다', () => {
   assert.deepEqual(shuffle([1, 2, 3, 4]).sort(), [1, 2, 3, 4]);
 });

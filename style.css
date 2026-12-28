@@ -214,5 +214,3 @@ html { overflow-x: clip; }
 .quiz-next { font-size: 26px; font-weight: 700; }
 .quiz-was { margin-top: 12px; font-size: 16px; opacity: .85; }
 @keyframes drain { to { transform: scaleX(0); } }
-.water-cup { cursor: grab; height: calc(var(--w) * .92); touch-action: none; }
-.cup-left { font-family: 'Black Han Sans', sans-serif; font-size: 44px; color: #6fd6ff; line-height: 1; }
