@@ -75,7 +75,7 @@ export const sound = {
     o.start(t); o.stop(t + dur);
   },
   /** 손뼉 소리: 짧은 잡음 */
-  clap(delay = 0, out = ac?.destination, freq = 1500) {
+  clap(delay = 0) {
     this.unlock();
     if (!ac) return;
     const length = Math.floor(ac.sampleRate * 0.12);
@@ -84,9 +84,9 @@ export const sound = {
     for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
     const source = ac.createBufferSource();
     const filter = ac.createBiquadFilter();
-    filter.type = 'bandpass'; filter.frequency.value = freq; filter.Q.value = 0.8;
+    filter.type = 'bandpass'; filter.frequency.value = 1500; filter.Q.value = 0.8;
     source.buffer = buffer;
-    source.connect(filter); filter.connect(out || ac.destination);
+    source.connect(filter); filter.connect(ac.destination);
     source.start(ac.currentTime + delay);
   },
   /** 경주 음악. 한 바퀴 돌 때마다 조금씩 빨라진다. 돌려주는 함수를 부르면 멈춘다 */
@@ -131,44 +131,10 @@ export const sound = {
   koreanVoices() {
     return (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.replace('_', '-').startsWith('ko'));
   },
-  /** 아파트 구호에 까는 반주(직접 만든 가락). 8박 × 4구절 + 두구두구 4박 */
-  party(beat) {
-    this.unlock();
-    if (!ac) return () => {};
-    const out = ac.createGain();
-    out.gain.value = 0.45; // 목소리가 묻히지 않게
-    out.connect(ac.destination);
-    const start = ac.currentTime + 0.02;
-    const note = (freq, at, dur, type, volume, to = freq) => {
-      const o = ac.createOscillator(), g = ac.createGain(), t = start + at * beat;
-      o.type = type;
-      o.frequency.setValueAtTime(freq, t);
-      o.frequency.exponentialRampToValueAtTime(to, t + dur);
-      g.gain.setValueAtTime(volume, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      o.connect(g); g.connect(out);
-      o.start(t); o.stop(t + dur);
-    };
-    const chords = [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]];
-    chords.forEach((chord, n) => {
-      for (let b = 0; b < 8; b++) {
-        const at = n * 8 + b;
-        if (b % 2 === 0) note(170, at, 0.16, 'sine', 0.9, 55);
-        if (b % 4 === 3) this.clap(0.02 + at * beat, out);
-        else this.clap(0.02 + (at + 0.5) * beat, out, 6000);
-        note(chord[0], at + 0.5, beat * 0.45, 'square', 0.14);
-        note(chord[b % 3] * (n === 3 ? 4 : 2), at, beat * 0.5, 'triangle', 0.35);
-        if (b % 4 === 3) chord.forEach((f) => note(f * 2, at, beat * 0.8, 'sawtooth', 0.08));
-      }
-    });
-    // 공개 직전 점점 올라가는 두구두구
-    for (let k = 0; k < 16; k++) note(200 + k * 22, 32 + k / 4, 0.05, 'square', 0.12 + k * 0.012);
-    return () => out.disconnect();
-  },
-  say(text, { pitch = 1, rate = 1.1, onstart = null } = {}) {
+  say(text) {
     if (!window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR'; u.rate = rate; u.pitch = pitch; u.onstart = onstart;
+    u.lang = 'ko-KR'; u.rate = 1.1;
     const voices = this.koreanVoices();
     const voice = voices.find((v) => v.name === store.get('voice-name', ''))
       || voices.find((v) => /natural|neural|google/i.test(v.name)) || voices[0];

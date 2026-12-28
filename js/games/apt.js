@@ -20,7 +20,6 @@ export default {
   id: 'apt', name: '아파트 게임', desc: '박자 후 층수 공개', color: '#ffc94d',
   hint: '“시작”',
   mount(root) {
-    let hushMusic = () => {};
     let timers = [], chant = null, player = null, recorder = null, stream = null, alive = true;
     const floor = h('div', { class: 'floor' }, '준비');
     const range = h('p', { class: 'muted center' });
@@ -34,22 +33,31 @@ export default {
     const update = () => { range.textContent = `1 ~ ${players() * 2}층 (한 사람이 두 손)`; };
     const refresh = () => {
       remove.hidden = !chant;
-      status.textContent = chant ? '녹음한 구호로 재생해요.' : '우리 목소리로 녹음하면 더 신나요!';
+      status.textContent = chant ? '녹음한 구호로 재생해요.' : '박자에 맞춰 다 같이 외치세요. 구호를 녹음해 둘 수도 있어요.';
     };
     const later = (fn, ms) => timers.push(setTimeout(fn, ms));
     const stop = () => {
       timers.forEach(clearTimeout); timers = [];
       sound.hush();
-      hushMusic(); hushMusic = () => {};
       if (player) { player.onended = null; player.pause(); URL.revokeObjectURL(player.src); player = null; }
     };
+    /** 층수를 보여 주고, 다 같이 셀 수 있게 1층부터 올라간다 */
     function reveal() {
       const f = rand(1, players() * 2);
       sound.beep(880, 0, 0.5);
-      sound.say(f + '층');
-      floor.textContent = f + '층';
+      navigator.vibrate?.(200);
+      floor.textContent = f + '층!';
       floor.classList.add('result');
-      penalty.hidden = false;
+      status.textContent = '손을 차곡차곡 쌓으면서 같이 세요!';
+      for (let n = 1; n <= f; n++) later(() => {
+        floor.classList.toggle('result', n < f);
+        floor.textContent = n;
+        if (n < f) { sound.beep(440 + n * 15, 0, 0.12, 'triangle'); return; }
+        floor.textContent = f + '층 당첨!';
+        status.textContent = '지금 맨 위에 있는 손이 걸렸어요!';
+        sound.buzz();
+        penalty.hidden = false;
+      }, 1800 + (n - 1) * 800);
     }
     function syllables(text) {
       floor.classList.remove('result');
@@ -67,29 +75,15 @@ export default {
         player.play().catch(reveal);
         return;
       }
-      // 한 구절은 두 마디: "아-파-트-(짝) 아-파-트-(짝)". 네 구절을 낮고 높은 목소리로 주고받는다
-      const beat = 180, phrase = beat * 8, shouts = [1.05, 1.5, 1.05, 1.7];
-      const shout = (n, onstart) => sound.say('아파트 아파트!', { pitch: shouts[n], rate: 1.35, onstart });
-      const asked = performance.now();
-      let begun = false;
-      const go = () => {
-        if (begun || !alive) return;
-        begun = true;
-        // 목소리는 부르고 나서 조금 늦게 나오므로, 처음 걸린 시간만큼 다음부터 미리 부른다
-        const lag = Math.min(400, performance.now() - asked);
-        hushMusic = sound.party(beat / 1000);
-        for (let n = 0; n < 4; n++) {
-          if (n) later(() => shout(n), n * phrase - lag);
-          for (let bar = 0; bar < 2; bar++) {
-            ['아', '아 파', '아 파 트'].forEach((text, k) => later(() => syllables(text + (k === 2 ? '!' : '')), n * phrase + (bar * 4 + k) * beat));
-          }
-        }
-        later(() => syllables('두구두구…'), phrase * 4);
-        later(reveal, phrase * 4 + beat * 4);
-      };
-      syllables('아파트~');
-      shout(0, go);
-      later(go, 700); // 목소리가 없는 휴대폰에서도 반주는 나온다
+      // 사람이 직접 외치는 빠르기: "아파트" 한 번에 1초씩 네 번
+      status.textContent = '다 같이 “아파트” 네 번!';
+      const shout = 1000;
+      for (let i = 0; i < 4; i++) {
+        ['아', '아파', '아파트'].forEach((text, k) => later(() => syllables(text), i * shout + k * 220));
+        later(() => sound.clap(), i * shout);
+        later(() => sound.clap(), i * shout + 440);
+      }
+      later(reveal, shout * 4 + 300);
     }
     async function begin() {
       stop();
