@@ -7,9 +7,11 @@ export default {
   mount(root) {
     let each = store.get('croc-each', 2);
     let trap, pressed, over, teeth;
-    const img = h('img', { src: 'img/croc.jpg', alt: '', class: 'art', width: 170, height: 170 });
+    // 입을 벌린 악어(입 안에 이빨 버튼이 들어간다)와, 물린 뒤 보여 줄 입 다문 악어
     const info = h('p', { class: 'turn', role: 'status' });
     const mouth = h('div', { class: 'mouth' });
+    const open = h('div', { class: 'croc' }, mouth);
+    const shut = h('img', { src: 'img/crocshut.webp', alt: '입을 다문 악어', class: 'croc-shut', hidden: true });
     const penalty = penaltyButton(true);
     const choices = h('div', { class: 'row' });
     const again = button('다시 하기', () => reset(), 'green');
@@ -19,7 +21,7 @@ export default {
       choices.replaceChildren(...[1, 2, 3].map((n) => h('button', {
         class: 'btn choice' + (n === each ? ' on' : ''), type: 'button', 'aria-pressed': String(n === each),
         onclick: () => { each = n; store.set('croc-each', n); reset(); }
-      }, `한 사람 ${n}번`, h('small', {}, `이빨 ${players() * n}개`))));
+      }, `${n}번씩`, h('small', {}, `이빨 ${players() * n}개`))));
     }
     const showTurn = () => { info.replaceChildren('지금 차례: ', h('b', {}, turn() + '번')); };
     /** 이빨 수는 인원수 × 한 사람당 횟수라서 모두 똑같이 누른다 */
@@ -31,8 +33,7 @@ export default {
       }, String(i + 1)));
       const half = Math.ceil(count / 2);
       mouth.replaceChildren(h('div', { class: 'jaw upper' }, teeth.slice(0, half)), h('div', { class: 'jaw lower' }, teeth.slice(half)));
-      mouth.classList.remove('shut');
-      img.src = 'img/croc.jpg'; img.className = 'art';
+      open.hidden = false; shut.hidden = true;
       choices.hidden = false; penalty.hidden = again.hidden = true;
       drawChoices(); showTurn();
     }
@@ -49,24 +50,28 @@ export default {
       navigator.vibrate?.(20);
       showTurn();
     }
-    function bite(tooth) {
+    async function bite(tooth) {
       over = true;
+      const mine = teeth;
       teeth.forEach((t) => { t.disabled = true; });
       tooth.classList.add('trap');
-      mouth.classList.add('shut');
       sound.clap(); sound.clap(0.05);
       [0.05, 0.2].forEach((d) => sound.beep(480, d, 0.5, 'sawtooth'));
       navigator.vibrate?.([400, 80, 400]);
-      img.src = 'img/crocbite.jpg'; img.className = 'art bitten';
       info.replaceChildren(h('span', { class: 'result-line red-text' }, `콱! ${turn()}번 당첨!`));
       penalty.hidden = false;
       window.scrollTo(0, 0);
+      // 턱이 확 닫힌다
+      mouth.style.overflow = 'hidden';
+      await mouth.animate([{ height: mouth.offsetHeight + 'px' }, { height: 0 }], { duration: 140, easing: 'ease-in' }).finished.catch(() => {});
+      mouth.style.overflow = '';
+      if (mine !== teeth) return; // 닫히는 사이에 다시 시작했다
+      open.hidden = true; shut.hidden = false;
     }
-    new Image().src = 'img/crocbite.jpg';
     reset();
     root.append(h('h1', {}, '악어 이빨'),
       h('p', { class: 'muted' }, '이빨을 하나 누르고 폰을 옆 사람에게 넘기세요. 함정은 하나뿐이에요.'),
-      img, info, penalty, mouth, choices, again);
+      info, open, shut, penalty, choices, again);
     return {
       command({ has, list }) {
         if (has('다시', '한판')) return reset();

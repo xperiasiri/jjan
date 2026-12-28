@@ -116,18 +116,20 @@ html { overflow-x: clip; }
 @keyframes pop { from { transform: scale(.3); } to { transform: scale(1); } }
 
 .result-line { font-family: 'Black Han Sans', sans-serif; font-size: 42px; }
-.mouth { background: #a3283a; border: 10px solid #5cbf4a; border-radius: 34px; padding: 0 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 34px; transition: gap .12s ease-in; }
-.mouth.shut { gap: 0; }
+/* 악어 그림 한 장을 위(눈·코), 가운데(입), 아래(턱)로 나눠서 이빨 수에 맞게 입만 늘어난다 */
+.croc { --w: min(100vw, 430px); width: var(--w); margin: -6px -18px; padding: calc(var(--w) * .515) calc(var(--w) * .088) calc(var(--w) * .3); border: 0 solid transparent; border-image: url('img/crocopen.webp') 600 0 415 0 fill / calc(var(--w) * .586) 0 calc(var(--w) * .405) 0 stretch; }
+.croc-shut { width: 100%; animation: chomp .35s ease-out; }
+@keyframes chomp { 0% { transform: scale(1.12, .8); } 45% { transform: scale(.97, 1.06) rotate(-2deg); } 70% { transform: scale(1.02, .98) rotate(1.5deg); } 100% { transform: none; } }
+.mouth { display: flex; flex-direction: column; justify-content: space-between; gap: 44px; }
 .upper { align-items: flex-start; }
 .lower { align-items: flex-end; }
-.jaw { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.tooth { flex: 0 0 calc((100% - 30px) / 6); background: #fff; color: #15132b; font-size: 17px; font-weight: 700; padding: 0; height: 56px; min-height: 48px; transition: transform .1s; }
-.upper .tooth { border-radius: 4px 4px 22px 22px; }
-.lower .tooth { border-radius: 22px 22px 4px 4px; }
+.jaw { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 3px; }
+.tooth { flex: 0 0 calc((100% - 15px) / 6); background: linear-gradient(100deg, #e8d9bd, #fffdf4 35%, #fff6e0 65%, #d9c4a0); box-shadow: 0 3px 6px #0006; color: #15132b; font-size: 17px; font-weight: 700; padding: 0; height: 60px; min-height: 48px; transition: transform .1s; }
+.upper .tooth { border-radius: 8px 8px 50% 50% / 8px 8px 80% 80%; padding-bottom: 12px; transform-origin: top; }
+.lower .tooth { border-radius: 50% 50% 8px 8px / 80% 80% 8px 8px; padding-top: 12px; transform-origin: bottom; }
 .tooth:disabled { opacity: 1; }
-.tooth.down { background: #6d1a28; color: #d9929d; transform: scaleY(.6); }
+.tooth.down { background: #ff6fa5; color: #6d1a28; box-shadow: none; transform: scaleY(.42); font-size: 0; }
 .tooth.trap { background: #ffc94d; }
-.bitten { animation: pop .3s ease-out; }
 
 .cup { --cup: 44px; display: inline-block; width: var(--cup); height: var(--cup); background: url('img/cups.jpg') 0 0 / 400% 300%; flex-shrink: 0; }
 .cup.sad { background-image: url('img/cupssad.jpg'); }
@@ -166,6 +168,6 @@ html { overflow-x: clip; }
 .order button { width: 52px; border-radius: 12px; background: #46427a; }
 
 @media (prefers-reduced-motion: reduce) {
-  .wobble, .pop, .reveal, .bitten, .runner.run, .runner.stumble { animation: none; }
+  .wobble, .pop, .reveal, .croc-shut, .runner.run, .runner.stumble { animation: none; }
   .wheel-box { transition: none; }
 }
