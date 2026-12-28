@@ -10,10 +10,11 @@ import updown from './games/updown.js';
 import croc from './games/croc.js';
 import race from './games/race.js';
 import barrel from './games/barrel.js';
+import chosung from './games/chosung.js';
 
 // 새 게임은 js/games/ 에 파일을 만들고 여기와 sw.js 의 FILES 에 추가한다
 // 벌칙 룰렛(wheel)은 게임이 아니라 어느 화면에서든 열었다 닫는 도구다
-const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race, barrel];
+const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race, barrel, chosung];
 const HOME_HINT = '게임 이름이나 “여섯 명”을 말하세요. “설정”';
 
 const view = document.getElementById('view');
@@ -95,7 +96,7 @@ function open(id) {
   window.scrollTo(0, 0);
   const game = GAMES.find((g) => g.id === id);
   showHeader();
-  if (game) current = game.mount(view) || null;
+  if (game) current = game.mount(view, voice) || null;
   else if (id === 'settings') settings();
   else home();
 }

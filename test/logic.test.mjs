@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace } from '../js/logic.js';
+import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
+import { TWO, THREE } from '../js/initials.js';
 
 test('말한 숫자 읽기', () => {
   assert.deepEqual(['57', '오십칠', '백', '십', '칠 번', '아 뭐야'].map(toNumber), [57, 57, 100, 10, 7, null]);
@@ -108,4 +109,28 @@ test('오프라인 저장 목록의 파일이 모두 있다', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const files = sw.slice(sw.indexOf('const FILES'), sw.indexOf('];')).match(/'[^']+'/g).map((s) => s.slice(1, -1));
   for (const f of files.filter((x) => x !== './')) assert.ok(existsSync(new URL('../' + f, import.meta.url)), f);
+});
+
+test('초성 문제: 한 줄의 단어는 모두 같은 초성이고, 같은 문제가 두 번 없다', () => {
+  for (const [list, n] of [[TWO, 2], [THREE, 3]]) {
+    for (const words of list) {
+      assert.ok(words.length >= 3 && new Set(words).size === words.length, words[0]);
+      for (const w of words) { assert.equal(w.length, n, w); assert.equal(initials(w), initials(words[0]), w); }
+    }
+    assert.equal(new Set(list.map((w) => initials(w[0]))).size, list.length);
+  }
+});
+
+test('초성 듣고 판정하기', () => {
+  const hear = (list, letters = 'ㄱㅅ', used = []) => hearInitials(list, letters, used);
+  assert.deepEqual(hear(['가수']), { word: '가수', result: 'ok' });
+  assert.deepEqual(hear(['가 수요']), { word: '가수', result: 'ok' });
+  assert.deepEqual(hear(['음 간식']), { word: '간식', result: 'ok' });
+  assert.deepEqual(hear(['하수', '가수']), { word: '가수', result: 'ok' });
+  assert.deepEqual(hear(['가수', '감사'], 'ㄱㅅ', ['가수']), { word: '감사', result: 'ok' });
+  assert.deepEqual(hear(['가수'], 'ㄱㅅ', ['가수']), { word: '가수', result: 'used' });
+  assert.deepEqual(hear(['나무']), { word: '나무', result: 'wrong' });
+  assert.equal(hear(['야 빨리 말해']), null);
+  assert.equal(hear(['OK']), null);
+  assert.deepEqual(hear(['비 행기'], 'ㅂㅎㄱ'), { word: '비행기', result: 'ok' });
 });

@@ -175,3 +175,9 @@ html { overflow-x: clip; }
 .barrel { --w: min(100vw, 430px); display: block; width: var(--w); height: calc(var(--w) * 1.12); margin: -8px -18px 0; touch-action: pan-y; cursor: grab; }
 .barrel:active { cursor: grabbing; }
 .knife-dot { display: inline-block; width: 18px; height: 18px; margin-left: 8px; border-radius: 50%; border: 2px solid #fff; vertical-align: -3px; }
+
+.cho { display: flex; justify-content: center; gap: 12px; padding: 14px 0 4px; }
+.cho b { width: 104px; height: 112px; border-radius: 26px; display: flex; align-items: center; justify-content: center; font-family: 'Black Han Sans', sans-serif; font-weight: 400; font-size: 78px; padding-top: 14px; color: #15132b; box-shadow: inset 0 -8px 0 #0003, inset 0 5px 0 #fff6; animation: pop .35s ease-out; }
+.time { height: 18px; border-radius: 9px; background: #2a274a; overflow: hidden; }
+.time i { display: block; height: 100%; border-radius: 9px; background: #7ee0a1; }
+.time i.hurry { background: #ff6b6b; }

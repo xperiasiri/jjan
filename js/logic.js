@@ -175,3 +175,32 @@ export const textOn = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return r * 0.299 + g * 0.587 + b * 0.114 > 120 ? '#15132b' : '#ffffff';
 };
+
+const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'];
+/** '가수' → 'ㄱㅅ'. 한글이 아닌 글자가 있으면 null */
+export function initials(word) {
+  let out = '';
+  for (const c of word) {
+    const code = c.charCodeAt(0) - 0xac00;
+    if (code < 0 || code > 11171) return null;
+    out += CHO[Math.floor(code / 588)];
+  }
+  return out;
+}
+/**
+ * 들은 말에서 초성에 맞는 단어를 찾는다. 음성인식 후보 중 하나라도 맞으면 맞은 것으로 본다.
+ * 글자 수가 같은 한 단어인데 초성이 다르면 오답, 그 밖의 잡담은 null
+ */
+export function hearInitials(list, letters, used = []) {
+  const n = letters.length;
+  const options = list.flatMap((said) => {
+    const clean = said.replace(/[^가-힣 ]/g, '').trim();
+    const parts = [clean.replace(/ /g, ''), ...clean.split(/ +/)];
+    return [...parts, ...parts.map((p) => p.replace(/(이요|이야|요|입니다)$/, ''))];
+  });
+  const fits = options.filter((w) => initials(w) === letters);
+  const word = fits.find((w) => !used.includes(w)) || fits[0];
+  if (word) return { word, result: used.includes(word) ? 'used' : 'ok' };
+  const first = (list[0] || '').trim();
+  return first.length === n && initials(first) ? { word: first, result: 'wrong' } : null;
+}
