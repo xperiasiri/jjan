@@ -234,3 +234,48 @@ export function farthest(times, target) {
   const worst = Math.max(...miss);
   return { order: miss.map((_, i) => i).sort((a, b) => miss[a] - miss[b]), losers: miss.flatMap((m, i) => (m === worst ? [i] : [])) };
 }
+
+export function shuffle(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = rand(0, i); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+const ENDING = /(이에요|이예요|예요|에요|입니다|이요|이야|이지|지요|죠|요|야|이다)$/, COUNTER = /(가지|마리|개월|시간|손가락|바퀴|명|개|달|색|각|일|살|번)$/;
+const FILLER = /^(음+|어+|아+|그+|저+|에+|흠+|잠깐만?|몰라요?|모르겠[어다]요?|패스)$/;
+const squeeze = (text) => text.replace(/[^가-힣a-z0-9]/gi, '');
+const bare = (word) => squeeze(word).replace(ENDING, '');
+
+/** 말한 것(text)에 정답이 들어 있나. 한 글자 정답은 "개", "달" 처럼 다른 말에 섞이기 쉬워 낱말째로 비교한다 */
+export function saysAnswer(text, answers) {
+  const whole = squeeze(text), words = text.split(/\s+/).map(bare).filter(Boolean);
+  return answers.some((a) => {
+    if (typeof a !== 'number') return a.length > 1 ? whole.includes(a) : words.includes(a) || bare(text) === a;
+    const read = (w) => toNumber(w) ?? toNumber(w.replace(COUNTER, ''));
+    return read(bare(text)) === a || words.some((w) => read(w) === a);
+  });
+}
+/**
+ * 정답? 오답! 판정. truth 가 true 면 정답을, false 면 오답을 말해야 한다.
+ * 'pass' 통과, 'wrong' 틀린 답, 'truth' 정답을 말해 버림, 'copy' 앞사람과 같은 답, null 은 답이 아닌 말("음…", "몰라")
+ */
+export function judgeQuiz(list, answers, truth, previous = '') {
+  const words = list[0].split(/\s+/).filter((w) => !FILLER.test(squeeze(w)));
+  if (!words.some(squeeze)) return null;
+  if (truth) return list.some((t) => saysAnswer(t, answers)) ? 'pass' : 'wrong';
+  if (saysAnswer(words.join(' '), answers)) return 'truth';
+  return previous && bare(words.join('')) === previous ? 'copy' : 'pass';
+}
+export const quizKey = (text) => bare(text.split(/\s+/).filter((w) => !FILLER.test(squeeze(w))).join(''));
+
+/** 물 높이가 fill(0~1)인 컵이 넘치는 각도(라디안). 1.75 는 컵 높이, 0.82 는 입구 반지름 */
+export const cupLimit = (fill) => Math.atan((1 - fill) * 1.75 / 0.82);
+/**
+ * 컵 안 쏟기: 바퀴 수(0부터)에 따른 물 높이와 저절로 흔들리는 각도(라디안).
+ * 넘치는 각도의 몇 배로 흔들지로 난이도를 맞췄다. 세 바퀴째부터는 가만히 있으면 거의 쏟는다
+ */
+export function cupRound(lap, size) {
+  const n = lap + (size > 7 ? 1 : 0), fills = [0.55, 0.62, 0.68, 0.73, 0.77, 0.81, 0.84, 0.87, 0.89];
+  const fill = fills[Math.min(n, fills.length - 1)];
+  return { fill, push: cupLimit(fill) * (0.6 + 0.16 * n) };
+}

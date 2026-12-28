@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest } from '../js/logic.js';
+import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, cupRound, shuffle } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { TWO, THREE } from '../js/initials.js';
 
@@ -161,4 +161,32 @@ test('풍선이 터지는 범위', () => {
 test('딱 7초: 가장 멀었던 사람', () => {
   assert.deepEqual(farthest([7100, 5000, 8500, 7000], 7000), { order: [3, 0, 2, 1], losers: [1] });
   assert.deepEqual(farthest([6000, 8000, 7000], 7000).losers, [0, 1]);
+});
+
+test('정답? 오답! 판정', () => {
+  const banana = ['노란색', '노랑', '노란'], dog = [4];
+  assert.equal(judgeQuiz(['노란색이요'], banana, true), 'pass');
+  assert.equal(judgeQuiz(['음 노랑'], banana, true), 'pass');
+  assert.equal(judgeQuiz(['파란색'], banana, true), 'wrong');
+  assert.equal(judgeQuiz(['파란색'], banana, false), 'pass');
+  assert.equal(judgeQuiz(['노란색'], banana, false), 'truth');
+  assert.equal(judgeQuiz(['파란색이요'], banana, false, '파란색'), 'copy');
+  assert.equal(judgeQuiz(['음'], banana, false), null);
+  assert.equal(judgeQuiz(['몰라'], banana, false), null);
+  for (const said of ['4', '네 개', '넷', '네 개요', '사', '4개']) assert.equal(judgeQuiz([said], dog, true), 'pass', said);
+  for (const said of ['열네 개', '14', '다섯', '세 개']) assert.equal(judgeQuiz([said], dog, false), 'pass', said);
+  assert.ok(!saysAnswer('무지개', ['개']));
+  assert.ok(saysAnswer('개요', ['개']));
+});
+test('문제마다 자기 정답을 알아듣는다', async () => {
+  const { QUIZ } = await import('../js/quiz.js');
+  assert.equal(new Set(QUIZ.map((q) => q[0])).size, QUIZ.length);
+  for (const [question, ...answers] of QUIZ) for (const a of answers) {
+    assert.ok(saysAnswer(String(a), answers), question + a);
+    if (typeof a === 'string') assert.ok(judgeQuiz([a], answers, false) === 'truth', question + a);
+  }
+});
+test('컵은 바퀴마다 물이 차오른다', () => {
+  for (let lap = 1; lap < 12; lap++) assert.ok(cupRound(lap, 5).fill >= cupRound(lap - 1, 5).fill && cupRound(lap, 5).fill < 1);
+  assert.deepEqual(shuffle([1, 2, 3, 4]).sort(), [1, 2, 3, 4]);
 });

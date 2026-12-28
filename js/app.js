@@ -14,10 +14,12 @@ import chosung from './games/chosung.js';
 import balloon from './games/balloon.js';
 import seven from './games/seven.js';
 import count31 from './games/count31.js';
+import quiz from './games/quiz.js';
+import cup from './games/cup.js';
 
 // 새 게임은 js/games/ 에 파일을 만들고 여기와 sw.js 의 FILES 에 추가한다
 // 벌칙 룰렛(wheel)은 게임이 아니라 어느 화면에서든 열었다 닫는 도구다
-const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race, barrel, chosung, balloon, seven, count31];
+const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race, barrel, chosung, balloon, seven, count31, quiz, cup];
 const HOME_HINT = '게임 이름이나 “여섯 명”을 말하세요. “설정”';
 
 const view = document.getElementById('view');
@@ -42,7 +44,7 @@ const voice = createVoice(onSpeech, (on, message) => {
 }, (ready) => {
   micEl.textContent = ready ? '지금 말하세요' : '잠깐만요…';
   micEl.classList.toggle('ready', ready);
-}, (list) => !wheelOpen && !!current?.isAnswer?.(list));
+}, (list) => !wheelOpen && !!current?.isAnswer?.(list), (list) => { if (!wheelOpen) current?.hearing?.(list); });
 
 function ordered() {
   const saved = store.get('order', []);
@@ -183,6 +185,7 @@ async function enableAlerts() {
   }
 }
 
+const plain = (name) => name.replace(/[\s?!]/g, '');
 function onSpeech(list) {
   const said = list[0];
   const text = said.replace(/\s/g, '');
@@ -198,7 +201,7 @@ function onSpeech(list) {
     if (has('설정')) return go('settings');
     const n = headCount(said);
     if (n) return headStepper.set(n);
-    const game = GAMES.find((g) => has(g.name.replace(/\s/g, ''), g.name.replace(/ ?게임/, '').replace(/\s/g, '')));
+    const game = GAMES.find((g) => has(plain(g.name), plain(g.name.replace(/ ?게임/, ''))));
     if (game) go(game.id);
   } else current?.command?.({ list, said, text, has });
 }

@@ -203,3 +203,16 @@ html { overflow-x: clip; }
 .seven-list.many { gap: 4px; }
 .seven-list.many .seven-row { padding: 3px 14px; font-size: 17px; border-radius: 10px; }
 .seven-list.many .seven-row.lost { font-size: 20px; }
+
+.card.good { background: #23694a; }
+.quiz-order { font-family: 'Black Han Sans', sans-serif; font-size: 76px; text-align: center; border-radius: 24px; padding: 16px 0; color: #15132b; animation: bump .2s ease-out; }
+.quiz-order.yes { background: #7ee0a1; }
+.quiz-order.no { background: #ff6b6b; }
+.quiz-ask { font-size: 32px; font-weight: 700; line-height: 1.4; text-align: center; word-break: keep-all; padding: 34px 18px; }
+.quiz-time { height: 16px; border-radius: 8px; background: #2a274a; overflow: hidden; }
+.quiz-time i { display: block; height: 100%; background: #d4ff3f; transform-origin: left; animation: drain linear forwards; }
+.quiz-next { font-size: 26px; font-weight: 700; }
+.quiz-was { margin-top: 12px; font-size: 16px; opacity: .85; }
+@keyframes drain { to { transform: scaleX(0); } }
+.water-cup { cursor: grab; height: calc(var(--w) * .92); touch-action: none; }
+.cup-left { font-family: 'Black Han Sans', sans-serif; font-size: 44px; color: #6fd6ff; line-height: 1; }

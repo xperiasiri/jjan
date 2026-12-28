@@ -160,9 +160,10 @@ export const sound = {
 
 /**
  * 켜 두면 계속 듣는 음성인식. onReady(true) 일 때만 마이크가 실제로 듣고 있다.
+ * onHearing(list): 말하는 도중에도 불린다
  * isAnswer(list): 이미 답이 다 된 말이면 true. 말이 끝났는지 오래 기다리지 않는다
  */
-export function createVoice(onResult, onState, onReady = () => {}, isAnswer = () => false) {
+export function createVoice(onResult, onState, onReady = () => {}, isAnswer = () => false, onHearing = () => {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null, wanted = false, timer = null, quick = 0;
   let last = { text: '', at: 0 };
@@ -205,6 +206,7 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
         if (!list) continue; // 이미 써 버린 말
         if (i > at) flush(); // 앞 칸에 아직 안 쓴 말이 있으면 먼저 쓴다
         at = i; raw = heard[0];
+        onHearing(list);
         // 안드로이드는 말하는 도중의 결과도 확신도 0 인 '확정'으로 보낸다
         if (e.results[i].isFinal && e.results[i][0].confidence > 0) { spend(list); continue; }
         // 짧은 말은 확정 없이 끝나기도 해서, 말이 멈추면 마지막으로 들은 것을 쓴다
