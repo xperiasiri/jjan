@@ -267,3 +267,30 @@ export function judgeQuiz(list, answers, truth, previous = '') {
   return previous && bare(words.join('')) === previous ? 'copy' : 'pass';
 }
 export const quizKey = (text) => bare(text.split(/\s+/).filter((w) => !FILLER.test(squeeze(w))).join(''));
+
+/** 지뢰 밟기: 말한 순서대로 전진은 'go', 통과는 'pass' */
+export function mineWords(list) {
+  for (const text of list) {
+    const found = text.replace(/\s/g, '').match(/전진|직진|정진|천진|가자|고고|한칸더?|통과|동과|넘겨|넘길|넘기|패스/g);
+    if (found) return found.map((w) => (/^(통과|동과|넘|패스)/.test(w) ? 'pass' : 'go'));
+  }
+  return [];
+}
+
+export const HUES = {
+  빨강: /빨강|빨간|빨갛|레드/, 파랑: /파랑|파란|파랗|블루/, 노랑: /노랑|노란|노랗|옐로/,
+  초록: /초록|녹색|그린/, 보라: /보라|퍼플/, 하양: /하양|하얀|하얗|흰|화이트|백색/
+};
+/** 처음 말한 색 이름. 고쳐 말해도 처음 것으로 친다 */
+export function saidColor(text) {
+  const t = text.replace(/\s/g, '');
+  const spots = Object.entries(HUES).map(([name, words]) => [t.search(words), name]).filter(([at]) => at >= 0);
+  return spots.sort((a, b) => a[0] - b[0])[0]?.[1] || '';
+}
+/** 'pass', 함정에 걸리면 trapName, 다른 색이면 'other', 색이 아닌 말이면 null */
+export function judgeColor(list, answer, trap, trapName) {
+  const said = list.map(saidColor).filter(Boolean);
+  if (!said.length) return null;
+  if (said.includes(answer)) return 'pass';
+  return said[0] === trap ? trapName : 'other';
+}

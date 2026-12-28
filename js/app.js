@@ -15,10 +15,13 @@ import balloon from './games/balloon.js';
 import seven from './games/seven.js';
 import count31 from './games/count31.js';
 import quiz from './games/quiz.js';
+import mine from './games/mine.js';
+import finger from './games/finger.js';
+import color from './games/color.js';
 
 // 새 게임은 js/games/ 에 파일을 만들고 여기와 sw.js 의 FILES 에 추가한다
 // 벌칙 룰렛(wheel)은 게임이 아니라 어느 화면에서든 열었다 닫는 도구다
-const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race, barrel, chosung, balloon, seven, count31, quiz];
+const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race, barrel, chosung, balloon, seven, count31, quiz, mine, finger, color];
 const HOME_HINT = '게임 이름이나 “여섯 명”을 말하세요. “설정”';
 
 const view = document.getElementById('view');
@@ -194,7 +197,7 @@ function onSpeech(list) {
     if (has('돌아가기', '뒤로가기', '게임으로')) return history.back();
     return wheelOpen.command({ list, said, text, has });
   }
-  if (has('룰렛')) return openWheel();
+  if (has('룰렛') && !has('손가락룰렛')) return openWheel();
   if (has('게임목록', '홈으로', '뒤로가기')) return go('home');
   if (screen === 'home') {
     if (has('설정')) return go('settings');

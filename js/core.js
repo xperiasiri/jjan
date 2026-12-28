@@ -169,16 +169,17 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
   let last = { text: '', at: 0 };
   let pending = null, settle = null, at = -1, used = -1, raw = '', spent = '', spentAt = 0;
 
-  function deliver(list) {
+  function deliver(list, added) {
     clearTimeout(settle);
     pending = null;
     // 앱이 읽어 주는 소리와, 안드로이드의 중복 결과는 버린다
     if (!list.length || window.speechSynthesis?.speaking) return;
-    if (Date.now() - last.at < 1500 && list[0] === last.text) return;
+    if (!added && Date.now() - last.at < 1500 && list[0] === last.text) return;
     last = { text: list[0], at: Date.now() };
     onResult(list);
   }
-  const spend = (list) => { used = at; spent = raw; spentAt = Date.now(); deliver(list); };
+  // 앞말에 이어 붙어 온 말은 같은 말이어도 새로 한 말이다("전진 전진")
+  const spend = (list) => { const added = list[0] !== raw; used = at; spent = raw; spentAt = Date.now(); deliver(list, added); };
   const flush = () => { if (pending) spend(pending); };
   function stop(message = '') {
     wanted = false;

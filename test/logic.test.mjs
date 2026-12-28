@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, shuffle } from '../js/logic.js';
+import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, judgeColor, shuffle } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { TWO, THREE } from '../js/initials.js';
 
@@ -188,4 +188,19 @@ test('문제마다 자기 정답을 알아듣는다', async () => {
 });
 test('섞어도 빠지는 것이 없다', () => {
   assert.deepEqual(shuffle([1, 2, 3, 4]).sort(), [1, 2, 3, 4]);
+});
+
+test('지뢰 밟기: 말한 순서대로 읽는다', () => {
+  assert.deepEqual(mineWords(['전진 전진 통과']), ['go', 'go', 'pass']);
+  assert.deepEqual(mineWords(['한 칸 더']), ['go']);
+  assert.deepEqual(mineWords(['넘길게요']), ['pass']);
+  assert.deepEqual(mineWords(['전지', '전진']), ['go']);
+  assert.deepEqual(mineWords(['잠깐만']), []);
+});
+test('색깔 함정 판정', () => {
+  assert.equal(judgeColor(['파란색이요'], '파랑', '빨강', 'word'), 'pass');
+  assert.equal(judgeColor(['빨강 아니 파랑'], '파랑', '빨강', 'word'), 'word');
+  assert.equal(judgeColor(['노란색'], '파랑', '빨강', 'word'), 'other');
+  assert.equal(judgeColor(['흰색'], '하양', '빨강', 'ink'), 'pass');
+  assert.equal(judgeColor(['어'], '파랑', '빨강', 'word'), null);
 });
