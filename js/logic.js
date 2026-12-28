@@ -42,14 +42,36 @@ export function runRace(count) {
 
 const DIGIT = { 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 륙: 6, 칠: 7, 팔: 8, 구: 9 };
 
-/** "57", "오십칠", "백" 처럼 말한 숫자를 읽는다. 숫자가 아니면 null */
+const TENS = { 열: 10, 스물: 20, 스무: 20, 서른: 30, 마흔: 40, 쉰: 50, 예순: 60, 일흔: 70, 여든: 80, 아흔: 90 };
+const ONES = { 하나: 1, 한: 1, 둘: 2, 두: 2, 셋: 3, 세: 3, 넷: 4, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9 };
+const PURE_KOREAN = new RegExp(`^(${Object.keys(TENS).join('|')})?(${Object.keys(ONES).join('|')})?$`);
+
+/** "57", "오십칠", "쉰일곱", "백" 처럼 말한 숫자를 읽는다. 숫자가 아니면 null */
 export function toNumber(text) {
   const t = text.replace(/[\s!.,?]/g, '').replace(/(번|요)+$/, '');
+  if (!t) return null;
   if (/^\d+$/.test(t)) return Number(t);
   if (t === '백') return 100;
   const m = t.match(/^(?:([이삼사오육륙칠팔구])?(십))?([일이삼사오육륙칠팔구])?$/);
-  if (!t || !m) return null;
-  return (m[2] ? (m[1] ? DIGIT[m[1]] : 1) * 10 : 0) + (m[3] ? DIGIT[m[3]] : 0);
+  if (m) return (m[2] ? (m[1] ? DIGIT[m[1]] : 1) * 10 : 0) + (m[3] ? DIGIT[m[3]] : 0);
+  const k = t.match(PURE_KOREAN);
+  return k ? (TENS[k[1]] || 0) + (ONES[k[2]] || 0) : null;
+}
+
+/** "음 오십칠이요", "57 할게" 처럼 다른 말이 섞여도 숫자를 찾는다. 여러 개면 마지막에 말한 것 */
+export function numberIn(text) {
+  const read = (s) => toNumber(s) ?? toNumber(s.replace(/[\s!.,?]/g, '').replace(/(이요|이야|이에요|입니다|으로|로|할게요?|갈게요?)$/, ''));
+  const whole = read(text);
+  if (whole !== null) return whole;
+  const words = text.split(/[\s,.!?]+/).filter(Boolean);
+  for (let i = words.length - 1; i >= 0; i--) {
+    // 한 글자짜리 "이", "두" 는 숫자가 아닌 말일 때가 많다
+    if (words[i].length < 2 && !/\d/.test(words[i])) continue;
+    const n = read(words[i]);
+    if (n !== null) return n;
+  }
+  const digits = text.match(/\d+/g);
+  return digits ? Number(digits[digits.length - 1]) : null;
 }
 
 const ALIAS = { 이수: '총신대입구', 당고개: '불암산', 뚝섬유원지: '자양' };
@@ -115,12 +137,38 @@ export function pickShare(list) {
   return list.length - 1;
 }
 
-/** 룰렛: index 칸이 위쪽 바늘에 오도록 하는 다음 회전 각도. 칸 안에서 멈추는 자리는 조금씩 다르다 */
-export function spinTo(current, index, list, direction = 1) {
+/** 대상 바퀴의 칸. 본인 확률이 정해져 있으면 본인 칸을 쪼개 다른 사람 사이사이에 끼운다(합계 확률은 그대로) */
+export function whoSlots(size, percent) {
+  const parts = shares(size, 0, percent);
+  if (!percent) return parts.map((share, item) => ({ item, share }));
+  return parts.slice(1).flatMap((share, i) => [{ item: 0, share: parts[0] / (size - 1) }, { item: i + 1, share }]);
+}
+/** 벌칙 바퀴의 칸. 종류가 적으면 두 번씩 넣는다 */
+export function penaltySlots(size) {
+  const times = size < 5 ? 2 : 1;
+  return Array.from({ length: size * times }, (_, i) => ({ item: i % size, share: 1 / (size * times) }));
+}
+
+/** 룰렛: index 칸이 위쪽 바늘에 오도록 하는 다음 회전 각도. at 은 칸에 막 들어온 곳이 0, 나가기 직전이 1 */
+export function spinTo(current, index, list, direction = 1, at = 0.15 + Math.random() * 0.7) {
   const before = list.slice(0, index).reduce((a, b) => a + b, 0);
-  const want = -(before + list[index] * (0.15 + Math.random() * 0.7)) * 360;
+  const want = -(before + list[index] * (direction > 0 ? 1 - at : at)) * 360;
   const delta = ((((want - current) * direction) % 360) + 360) % 360;
   return current + direction * (1440 + delta);
+}
+/**
+ * 막판 연출. 당첨 칸은 이미 정해져 있고 멈추는 모양만 고른다.
+ * over: 앞 칸 끝에서 멈칫하다 넘어온다 / short: 다음 칸으로 넘어갈 듯하다 되돌아온다 / plain: 그냥 멈춘다
+ * edge 는 멈칫하는 각도, end 는 최종 각도
+ */
+export function spinPlan(current, index, list, direction, kind) {
+  const width = list[index] * 360, hair = Math.min(1.2, width * 0.1);
+  const inside = Math.min(0.5, 6 / width);
+  if (kind === 'plain') { const end = spinTo(current, index, list, direction); return { edge: end, end }; }
+  const at = kind === 'over' ? inside : 1 - inside;
+  const end = spinTo(current, index, list, direction, at);
+  const edgeAt = kind === 'over' ? -hair / width : 1 - hair / width;
+  return { edge: end + direction * (edgeAt - at) * width, end };
 }
 
 export const textOn = (hex) => {

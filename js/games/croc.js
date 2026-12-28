@@ -1,5 +1,5 @@
 import { h, button, penaltyButton, sound, players, store } from '../core.js';
-import { rand, toNumber } from '../logic.js';
+import { rand, numberIn } from '../logic.js';
 
 export default {
   id: 'croc', name: '악어 이빨', desc: '물리면 당첨!', color: '#8be36b',
@@ -70,7 +70,7 @@ export default {
     return {
       command({ has, list }) {
         if (has('다시', '한판')) return reset();
-        const n = list.map(toNumber).find((x) => x !== null);
+        const n = list.map(numberIn).find((x) => x !== null);
         if (n !== undefined) press(n);
       }
     };

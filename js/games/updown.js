@@ -1,5 +1,5 @@
 import { h, art, button, penaltyButton, sound, players } from '../core.js';
-import { rand, toNumber } from '../logic.js';
+import { rand, numberIn } from '../logic.js';
 
 export default {
   id: 'updown', name: '업다운', desc: '숨은 숫자 맞히기', color: '#ffd1e8',
@@ -21,7 +21,12 @@ export default {
       update();
     }
     function guess(n) {
-      if (!target || n < low || n > high) return;
+      if (!target) return;
+      if (n < low || n > high) {
+        sound.beep(300, 0, 0.12, 'square');
+        result.textContent = `${n}? ${low}~${high}만 돼요`;
+        return;
+      }
       if (n === target) {
         target = 0;
         sound.beep(1320, 0, 0.5); sound.say(turn + '번 당첨');
@@ -30,8 +35,8 @@ export default {
         return;
       }
       const up = n < target;
-      sound.beep(up ? 880 : 440, 0, 0.2);
-      sound.say(up ? '업' : '다운');
+      // 말로 읽어 주면 그동안 다음 사람의 숫자를 못 듣는다. 소리로만 알린다
+      if (up) sound.slide(440, 1100); else sound.slide(880, 330);
       result.textContent = `${n} ${up ? 'UP ▲' : 'DOWN ▼'}`;
       if (up) low = n + 1; else high = n - 1;
       turn = turn % players() + 1;
@@ -56,7 +61,7 @@ export default {
     return {
       command({ has, list }) {
         if (has('다시', '새숫자')) return reset();
-        const n = list.map(toNumber).find((x) => x !== null);
+        const n = list.map(numberIn).find((x) => x !== null);
         if (n !== undefined) guess(n);
       },
       unmount: () => sound.hush()

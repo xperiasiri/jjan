@@ -22,6 +22,8 @@ const voiceButton = document.getElementById('voice');
 const voiceBox = document.getElementById('voice-box');
 const hintEl = document.getElementById('voice-hint');
 const heardEl = document.getElementById('voice-heard');
+const micEl = h('b', { class: 'mic' });
+voiceBox.prepend(micEl);
 const updateButton = document.getElementById('update');
 
 let current = null, screen = 'home', wakeLock = null, wheelOpen = null, headStepper = null;
@@ -30,7 +32,11 @@ const voice = createVoice(onSpeech, (on, message) => {
   voiceButton.textContent = on ? '음성 끄기' : '음성 켜기';
   voiceButton.classList.toggle('on', on);
   voiceBox.hidden = !on && !message;
+  micEl.hidden = !on;
   heardEl.textContent = message;
+}, (ready) => {
+  micEl.textContent = ready ? '지금 말하세요' : '잠깐만요…';
+  micEl.classList.toggle('ready', ready);
 });
 
 function ordered() {

@@ -1,16 +1,17 @@
 import { h, button, sound, store, players } from '../core.js';
-import { shares, pickShare, spinTo, seats, seatName } from '../logic.js';
+import { pickShare, spinPlan, whoSlots, penaltySlots, seats, seatName } from '../logic.js';
 
 const ODDS = [[0, '똑같이'], [50, '50%'], [70, '70%'], [90, '90%']];
 
-/** 칸 크기가 곧 당첨 확률이다 */
-function paint(wheel, items, parts, radius, colors) {
+const ORDERS = [['penalty', '벌칙 먼저'], ['who', '사람 먼저'], ['random', '랜덤']];
+const PENALTY_COLORS = ['#ffc94d', '#6fd6ff', '#ff8f8f', '#9be88b', '#d9b3ff', '#ffa766', '#7fe3cf', '#ff9fd6'];
+
+/** 칸 크기의 합이 곧 당첨 확률이다 */
+function paint(wheel, items, slots, radius, color) {
   let end = 0;
-  const slices = parts.map((p) => { const from = end; end += p * 360; return { from, to: end, mid: (from + end) / 2 }; });
-  // 첫 칸과 마지막 칸의 색이 같아지지 않게 한다
-  const color = (i) => (i === items.length - 1 && items.length % colors.length === 1 ? colors[1] : colors[i % colors.length]);
-  wheel.style.background = `conic-gradient(${slices.map((s, i) => `${color(i)} ${s.from}deg ${s.to}deg`).join(',')})`;
-  wheel.replaceChildren(...items.map((text, i) => h('span', { style: `transform:translate(-50%,-50%) rotate(${slices[i].mid}deg) translateY(-${radius}px)${parts[i] < 0.085 ? ' rotate(90deg)' : ''}${parts[i] < 0.03 ? ';font-size:9px' : ''}` }, parts[i] < 0.018 ? '' : text)));
+  const cuts = slots.map(({ share }) => { const from = end; end += share * 360; return { from, to: end, mid: (from + end) / 2 }; });
+  wheel.style.background = `conic-gradient(${slots.map((s, i) => `#15132b ${cuts[i].from}deg ${cuts[i].from + 0.8}deg, ${color(s.item)} ${cuts[i].from + 0.8}deg ${cuts[i].to}deg`).join(',')})`;
+  wheel.replaceChildren(...slots.map(({ item, share }, i) => h('span', { style: `transform:translate(-50%,-50%) rotate(${cuts[i].mid}deg) translateY(-${radius}px)${share < 0.13 ? ' rotate(90deg)' : ''}${share < 0.03 ? ';font-size:9px' : ''}` }, share < 0.018 ? '' : items[item])));
 }
 
 export default {
@@ -20,16 +21,22 @@ export default {
     const who = seats(players());
     const penalty = { title: '벌칙', max: 8, length: 12, items: store.get('penalties', ['원샷', '반샷', '노래 한 소절', '애교', '물 마시기']), key: 'penalties' };
     let odds = store.get('wheel-odds', 70);
-    const whoParts = () => shares(who.length, 0, odds);
-    const penaltyParts = () => shares(penalty.items.length);
-    let inner = 0, outer = 0, result = null, mode = 'idle', timer = null;
+    let order = store.get('wheel-order', 'penalty');
+    let result = null, mode = 'idle', timer = null, frame = 0, news = [];
     const outerEl = h('div', { class: 'wheel outer' });
     const innerEl = h('div', { class: 'wheel inner' });
+    const outerPointer = h('div', { class: 'pointer', 'aria-hidden': 'true' });
+    const innerPointer = h('div', { class: 'pointer small', 'aria-hidden': 'true' });
+    const box = h('div', { class: 'wheel-box' }, outerEl, innerEl, h('div', { class: 'hub' }), outerPointer, innerPointer);
+    const wheels = {
+      penalty: { el: outerEl, pointer: outerPointer, angle: 0, direction: -1, slots: () => penaltySlots(penalty.items.length) },
+      who: { el: innerEl, pointer: innerPointer, angle: 0, direction: 1, slots: () => whoSlots(who.length, odds) }
+    };
     const panel = h('div', { class: 'panel' });
 
     function paintAll() {
-      paint(outerEl, penalty.items, penaltyParts(), 128, ['#ffc94d', '#6fd6ff', '#ff8f8f']);
-      paint(innerEl, who, whoParts(), 62, ['#5b3fd1', '#2f6fb0', '#8a2f6b']);
+      paint(outerEl, penalty.items, wheels.penalty.slots(), 128, (i) => PENALTY_COLORS[i]);
+      paint(innerEl, who, wheels.who.slots(), 62, (i) => (i ? ['#2f6fb0', '#8a2f6b'][i % 2] : '#5b3fd1'));
     }
     function update(items) {
       penalty.items = items;
@@ -62,21 +69,82 @@ export default {
         onclick: () => { odds = value; store.set('wheel-odds', value); paintAll(); render(); }
       }, label))), h('p', { class: 'muted' }, odds ? `본인 ${odds}%, 다른 사람은 각각 ${rest}%` : '모두 똑같은 확률로 걸려요.')];
     }
+    function orderPicker() {
+      return h('div', { class: 'row' }, ORDERS.map(([value, label]) => h('button', {
+        class: 'btn choice' + (value === order ? ' on' : ''), type: 'button', 'aria-pressed': String(value === order),
+        onclick: () => { order = value; store.set('wheel-order', value); render(); }
+      }, label)));
+    }
+
+    /** 바퀴 하나를 돌리고, 멈추면 당첨된 항목 번호를 넘긴다 */
+    function turn(id, seconds, done) {
+      const w = wheels[id], slots = w.slots(), list = slots.map((s) => s.share);
+      const index = pickShare(list), dice = Math.random();
+      const kind = dice < 0.4 ? 'over' : dice < 0.75 ? 'short' : 'plain';
+      const from = w.angle % 360;
+      const { edge, end } = spinPlan(from, index, list, w.direction, kind);
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const main = calm ? 0 : seconds * 1000, hold = calm || kind === 'plain' ? 0 : 900, last = calm || kind === 'plain' ? 0 : 700;
+      const slotAt = (angle) => {
+        let left = (((-angle % 360) + 360) % 360) / 360, i = 0;
+        while (i < list.length - 1 && left >= list[i]) left -= list[i++];
+        return i;
+      };
+      const began = performance.now();
+      let slot = slotAt(from), ticked = 0, beats = 0;
+      box.className = 'wheel-box on-' + id;
+      const step = (now) => {
+        const t = Math.max(0, now - began);
+        if (t < main) w.angle = from + (edge - from) * (1 - (1 - t / main) ** 3.6);
+        // 멈칫: 선을 넘지 않을 만큼만 파르르 떤다
+        else if (t < main + hold) w.angle = edge - w.direction * Math.abs(Math.sin((t - main) / 45)) * 0.5;
+        else if (t < main + hold + last) { const p = (t - main - hold) / last; w.angle = edge + (end - edge) * p * p * (3 - 2 * p); }
+        else w.angle = end;
+        w.el.style.transform = `rotate(${w.angle}deg)`;
+        if (t > main * 0.62) box.classList.add('zoom');
+        const at = slotAt(w.angle);
+        if (at !== slot) {
+          slot = at;
+          if (now - ticked > 45) {
+            ticked = now;
+            sound.beep(t > main * 0.5 ? 1500 : 1100, 0, 0.04, 'square');
+            if (t > main * 0.5) navigator.vibrate?.(12);
+            w.pointer.animate?.([{ transform: `rotate(${-w.direction * 16}deg)` }, { transform: 'none' }], 110);
+          }
+        }
+        if (hold && t >= main + beats * 450 && beats < 2) { beats++; sound.beep(220, 0, 0.12, 'triangle'); sound.beep(180, 0.16, 0.14, 'triangle'); navigator.vibrate?.(40); }
+        if (t < main + hold + last) { frame = requestAnimationFrame(step); return; }
+        timer = setTimeout(() => done(slots[index].item), calm ? 0 : 350);
+      };
+      frame = requestAnimationFrame(step);
+    }
     function spin() {
       if (mode !== 'idle') return;
-      sound.unlock();
-      const penalties = penalty.items;
-      const a = pickShare(whoParts()), b = pickShare(penaltyParts());
-      inner = spinTo(inner, a, whoParts(), 1);
-      outer = spinTo(outer, b, penaltyParts(), -1);
-      innerEl.style.transform = `rotate(${inner}deg)`;
-      outerEl.style.transform = `rotate(${outer}deg)`;
-      mode = 'spinning'; render();
-      timer = setTimeout(() => {
-        result = { a, b }; mode = 'result'; render();
-        sound.beep(880, 0, 0.3);
-        sound.say(`${seatName(who[a])}, ${penalties[b]}`);
-      }, 3200);
+      sound.unlock(); sound.hush();
+      const first = order === 'random' ? (Math.random() < 0.5 ? 'penalty' : 'who') : order;
+      const second = first === 'penalty' ? 'who' : 'penalty';
+      const label = (id, i) => (id === 'who' ? seatName(who[i]) : penalty.items[i]);
+      const got = {};
+      mode = 'spinning';
+      news = [h('p', { class: 'center' }, first === 'penalty' ? '벌칙은…?' : '걸린 사람은…?')];
+      render();
+      box.scrollIntoView({ block: 'nearest' });
+      turn(first, 3.6, (a) => {
+        got[first] = a;
+        box.className = 'wheel-box';
+        sound.beep(880, 0, 0.15); sound.beep(1175, 0.15, 0.3);
+        sound.say(label(first, a));
+        news = [h('div', { class: 'huge reveal' }, label(first, a)), h('p', { class: 'center' }, first === 'penalty' ? '과연 누가 걸릴까…?' : '과연 무슨 벌칙일까…?')];
+        render();
+        timer = setTimeout(() => turn(second, 4.8, (b) => {
+          got[second] = b;
+          box.className = 'wheel-box';
+          result = { a: got.who, b: got.penalty }; mode = 'result'; render();
+          [880, 1109, 1319, 1760].forEach((f, i) => sound.beep(f, i * 0.11, i === 3 ? 0.6 : 0.12, 'square'));
+          navigator.vibrate?.([120, 60, 300]);
+          sound.say(`${seatName(who[result.a])}, ${penalty.items[result.b]}`);
+        }), 1500);
+      });
     }
     function keep() { mode = 'idle'; render(); }
     function edit() { mode = 'edit'; render(); }
@@ -85,10 +153,10 @@ export default {
       mode = 'idle'; render();
     }
     function render() {
-      if (mode === 'spinning') return panel.replaceChildren(h('p', { class: 'muted center' }, '돌아가는 중…'));
+      if (mode === 'spinning') return panel.replaceChildren(h('div', { class: 'card center', role: 'status' }, news));
       if (mode === 'result') {
         return panel.replaceChildren(
-          h('div', { class: 'card center', role: 'status' }, h('b', { class: 'accent' }, seatName(who[result.a])), ' → ', h('b', { class: 'red-text' }, penalty.items[result.b])),
+          h('div', { class: 'card center reveal', role: 'status' }, h('b', { class: 'accent' }, seatName(who[result.a])), ' → ', h('b', { class: 'red-text' }, penalty.items[result.b])),
           h('p', { class: 'muted center' }, '방금 걸린 벌칙을 계속 둘까요?'),
           h('div', { class: 'row' }, button('유지', keep, 'dark'), button('변경', edit, 'red')));
       }
@@ -99,13 +167,14 @@ export default {
       }
       panel.replaceChildren(
         button('돌리기!', spin, 'purple'),
+        h('h2', {}, '공개 순서'), orderPicker(),
         h('h2', {}, '본인이 걸릴 확률'), ...oddsPicker(),
         h('h2', {}, '벌칙'), ...editor());
     }
     paintAll(); render();
     root.append(h('h1', {}, '벌칙 룰렛'),
       h('p', { class: 'muted' }, `걸린 사람이 “본인”이에요. 대상은 참가 인원 ${players()}명에 맞춰져 있어요.`),
-      h('div', { class: 'wheel-box' }, outerEl, innerEl, h('div', { class: 'hub' }), h('div', { class: 'pointer', 'aria-hidden': 'true' })),
+      box,
       panel);
     return {
       command({ has, said }) {
@@ -113,7 +182,7 @@ export default {
         else if (mode === 'result') { if (has('유지')) keep(); else if (has('변경', '바꿔')) edit(); }
         else if (has('돌려', '돌리')) spin();
       },
-      unmount() { clearTimeout(timer); sound.hush(); }
+      unmount() { clearTimeout(timer); cancelAnimationFrame(frame); sound.hush(); }
     };
   }
 };

@@ -1,11 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace } from '../js/logic.js';
+import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 
 test('말한 숫자 읽기', () => {
   assert.deepEqual(['57', '오십칠', '백', '십', '칠 번', '아 뭐야'].map(toNumber), [57, 57, 100, 10, 7, null]);
+});
+
+test('다른 말이 섞인 숫자 읽기', () => {
+  const cases = { '음 오십칠이요': 57, '57 할게': 57, '쉰일곱': 57, '스물 셋': 23, '오십칠 사십이': 42, '사십 이': 42, '나 30번': 30, '아 이거 뭐야': null, '업': null, '백': 100 };
+  for (const [said, n] of Object.entries(cases)) assert.equal(numberIn(said), n, said);
+});
+
+test('룰렛 칸을 쪼개도 확률이 같고, 막판 연출이 결과를 바꾸지 않는다', () => {
+  for (let n = 3; n <= 12; n++) for (const odds of [0, 50, 70, 90]) {
+    const sum = Array(n).fill(0);
+    whoSlots(n, odds).forEach((s) => { sum[s.item] += s.share; });
+    shares(n, 0, odds).forEach((p, i) => assert.ok(Math.abs(p - sum[i]) < 1e-9));
+  }
+  const under = (angle, list) => {
+    let left = (((-angle % 360) + 360) % 360) / 360, i = 0;
+    while (left >= list[i]) left -= list[i++];
+    return i;
+  };
+  for (const slots of [whoSlots(3, 70), whoSlots(12, 90), whoSlots(12, 0), penaltySlots(2), penaltySlots(8)]) {
+    const list = slots.map((s) => s.share), size = list.length;
+    slots.forEach((s, i) => assert.notEqual(s.item, slots[(i + 1) % size].item));
+    for (let i = 0; i < size; i++) for (const dir of [1, -1]) for (const kind of ['over', 'short', 'plain']) {
+      const { edge, end } = spinPlan(Math.random() * 360, i, list, dir, kind);
+      assert.equal(under(end, list), i);
+      const before = (i + (dir > 0 ? 1 : size - 1)) % size;
+      assert.equal(under(edge, list), kind === 'over' ? before : i);
+    }
+  }
 });
 
 test('역 판정', () => {

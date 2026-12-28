@@ -20,6 +20,7 @@ export default {
   id: 'apt', name: '아파트 게임', desc: '박자 후 층수 공개', color: '#ffc94d',
   hint: '“시작”',
   mount(root) {
+    let hushMusic = () => {};
     let timers = [], chant = null, player = null, recorder = null, stream = null, alive = true;
     const floor = h('div', { class: 'floor' }, '준비');
     const range = h('p', { class: 'muted center' });
@@ -33,12 +34,13 @@ export default {
     const update = () => { range.textContent = `1 ~ ${players() * 2}층 (한 사람이 두 손)`; };
     const refresh = () => {
       remove.hidden = !chant;
-      status.textContent = chant ? '녹음한 구호로 재생해요.' : '녹음이 없으면 손뼉 박자만 나와요.';
+      status.textContent = chant ? '녹음한 구호로 재생해요.' : '우리 목소리로 녹음하면 더 신나요!';
     };
     const later = (fn, ms) => timers.push(setTimeout(fn, ms));
     const stop = () => {
       timers.forEach(clearTimeout); timers = [];
       sound.hush();
+      hushMusic(); hushMusic = () => {};
       if (player) { player.onended = null; player.pause(); URL.revokeObjectURL(player.src); player = null; }
     };
     function reveal() {
@@ -65,16 +67,29 @@ export default {
         player.play().catch(reveal);
         return;
       }
-      // "아-파-트 / 아-파-트" 를 네 번: 세 번 두드리고 한 번 손뼉
-      const beat = 210, bar = beat * 4;
-      for (let i = 0; i < 4; i++) {
-        ['아', '아 파', '아 파 트'].forEach((text, j) => later(() => {
-          syllables(text);
-          sound.beep([523, 659, 659][j], 0, 0.12, 'triangle');
-        }, i * bar + j * beat));
-        later(() => sound.clap(), i * bar + 3 * beat);
-      }
-      later(reveal, bar * 4 + 250);
+      // 한 구절은 두 마디: "아-파-트-(짝) 아-파-트-(짝)". 네 구절을 낮고 높은 목소리로 주고받는다
+      const beat = 180, phrase = beat * 8, shouts = [1.05, 1.5, 1.05, 1.7];
+      const shout = (n, onstart) => sound.say('아파트 아파트!', { pitch: shouts[n], rate: 1.35, onstart });
+      const asked = performance.now();
+      let begun = false;
+      const go = () => {
+        if (begun || !alive) return;
+        begun = true;
+        // 목소리는 부르고 나서 조금 늦게 나오므로, 처음 걸린 시간만큼 다음부터 미리 부른다
+        const lag = Math.min(400, performance.now() - asked);
+        hushMusic = sound.party(beat / 1000);
+        for (let n = 0; n < 4; n++) {
+          if (n) later(() => shout(n), n * phrase - lag);
+          for (let bar = 0; bar < 2; bar++) {
+            ['아', '아 파', '아 파 트'].forEach((text, k) => later(() => syllables(text + (k === 2 ? '!' : '')), n * phrase + (bar * 4 + k) * beat));
+          }
+        }
+        later(() => syllables('두구두구…'), phrase * 4);
+        later(reveal, phrase * 4 + beat * 4);
+      };
+      syllables('아파트~');
+      shout(0, go);
+      later(go, 700); // 목소리가 없는 휴대폰에서도 반주는 나온다
     }
     async function begin() {
       stop();

@@ -60,8 +60,22 @@ export const sound = {
     this.beep(330, 0.35, 0.7, 'square');
     navigator.vibrate?.(400);
   },
+  /** 음이 미끄러지는 소리. 올라가면 업, 내려가면 다운 */
+  slide(from, to, dur = 0.35) {
+    this.unlock();
+    if (!ac) return;
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.4, t);
+    g.gain.setValueAtTime(0.4, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t); o.stop(t + dur);
+  },
   /** 손뼉 소리: 짧은 잡음 */
-  clap(delay = 0) {
+  clap(delay = 0, out = ac?.destination, freq = 1500) {
     this.unlock();
     if (!ac) return;
     const length = Math.floor(ac.sampleRate * 0.12);
@@ -70,9 +84,9 @@ export const sound = {
     for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
     const source = ac.createBufferSource();
     const filter = ac.createBiquadFilter();
-    filter.type = 'bandpass'; filter.frequency.value = 1500; filter.Q.value = 0.8;
+    filter.type = 'bandpass'; filter.frequency.value = freq; filter.Q.value = 0.8;
     source.buffer = buffer;
-    source.connect(filter); filter.connect(ac.destination);
+    source.connect(filter); filter.connect(out || ac.destination);
     source.start(ac.currentTime + delay);
   },
   /** 경주 음악. 한 바퀴 돌 때마다 조금씩 빨라진다. 돌려주는 함수를 부르면 멈춘다 */
@@ -117,10 +131,44 @@ export const sound = {
   koreanVoices() {
     return (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.replace('_', '-').startsWith('ko'));
   },
-  say(text) {
+  /** 아파트 구호에 까는 반주(직접 만든 가락). 8박 × 4구절 + 두구두구 4박 */
+  party(beat) {
+    this.unlock();
+    if (!ac) return () => {};
+    const out = ac.createGain();
+    out.gain.value = 0.45; // 목소리가 묻히지 않게
+    out.connect(ac.destination);
+    const start = ac.currentTime + 0.02;
+    const note = (freq, at, dur, type, volume, to = freq) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t = start + at * beat;
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(volume, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(out);
+      o.start(t); o.stop(t + dur);
+    };
+    const chords = [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]];
+    chords.forEach((chord, n) => {
+      for (let b = 0; b < 8; b++) {
+        const at = n * 8 + b;
+        if (b % 2 === 0) note(170, at, 0.16, 'sine', 0.9, 55);
+        if (b % 4 === 3) this.clap(0.02 + at * beat, out);
+        else this.clap(0.02 + (at + 0.5) * beat, out, 6000);
+        note(chord[0], at + 0.5, beat * 0.45, 'square', 0.14);
+        note(chord[b % 3] * (n === 3 ? 4 : 2), at, beat * 0.5, 'triangle', 0.35);
+        if (b % 4 === 3) chord.forEach((f) => note(f * 2, at, beat * 0.8, 'sawtooth', 0.08));
+      }
+    });
+    // 공개 직전 점점 올라가는 두구두구
+    for (let k = 0; k < 16; k++) note(200 + k * 22, 32 + k / 4, 0.05, 'square', 0.12 + k * 0.012);
+    return () => out.disconnect();
+  },
+  say(text, { pitch = 1, rate = 1.1, onstart = null } = {}) {
     if (!window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR'; u.rate = 1.1;
+    u.lang = 'ko-KR'; u.rate = rate; u.pitch = pitch; u.onstart = onstart;
     const voices = this.koreanVoices();
     const voice = voices.find((v) => v.name === store.get('voice-name', ''))
       || voices.find((v) => /natural|neural|google/i.test(v.name)) || voices[0];
@@ -130,34 +178,51 @@ export const sound = {
   hush() { window.speechSynthesis?.cancel(); }
 };
 
-/** 켜 두면 계속 듣는 음성인식 */
-export function createVoice(onResult, onState) {
+/** 켜 두면 계속 듣는 음성인식. onReady(true) 일 때만 마이크가 실제로 듣고 있다 */
+export function createVoice(onResult, onState, onReady = () => {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null, wanted = false, timer = null, quick = 0;
   let last = { text: '', at: 0 };
+  let pending = null, settle = null, at = -1, used = -1;
 
+  function deliver(list) {
+    clearTimeout(settle);
+    pending = null;
+    // 앱이 읽어 주는 소리와, 안드로이드의 중복 결과는 버린다
+    if (!list.length || window.speechSynthesis?.speaking) return;
+    if (Date.now() - last.at < 1500 && list[0].startsWith(last.text)) return;
+    last = { text: list[0], at: Date.now() };
+    onResult(list);
+  }
+  const flush = () => { if (pending) { used = at; deliver(pending); } };
   function stop(message = '') {
     wanted = false;
-    clearTimeout(timer);
-    if (rec) { rec.onresult = rec.onerror = rec.onend = null; rec.abort(); rec = null; }
+    clearTimeout(timer); clearTimeout(settle);
+    pending = null;
+    if (rec) { rec.onstart = rec.onresult = rec.onerror = rec.onend = null; rec.abort(); rec = null; }
+    onReady(false);
     onState(false, message);
   }
   function run() {
     if (!wanted) return;
     const began = Date.now();
+    at = used = -1;
     rec = new SR();
     rec.lang = 'ko-KR';
     rec.continuous = true;
+    rec.interimResults = true;
     rec.maxAlternatives = 5;
+    rec.onstart = () => onReady(true);
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (!e.results[i].isFinal) continue;
         const list = Array.from(e.results[i]).map((a) => a.transcript.trim()).filter(Boolean);
-        // 앱이 읽어 주는 소리와, 안드로이드의 중복 결과는 버린다
-        if (!list.length || window.speechSynthesis?.speaking) continue;
-        if (list[0] === last.text && Date.now() - last.at < 1500) continue;
-        last = { text: list[0], at: Date.now() };
-        onResult(list);
+        if (!list.length || i <= used) continue; // 이미 써 버린 말
+        // 안드로이드는 말하는 도중의 결과도 확신도 0 인 '확정'으로 보낸다
+        if (e.results[i].isFinal && e.results[i][0].confidence > 0) { deliver(list); continue; }
+        // 짧은 말은 확정 없이 끝나기도 해서, 말이 멈추면 마지막으로 들은 것을 쓴다
+        pending = list; at = i;
+        clearTimeout(settle);
+        settle = setTimeout(flush, 1000);
       }
     };
     rec.onerror = (e) => {
@@ -166,9 +231,12 @@ export function createVoice(onResult, onState) {
       else if (e.error === 'network') stop('음성인식은 인터넷 연결이 필요해요.');
     };
     rec.onend = () => {
+      onReady(false);
+      flush();
+      if (!wanted) return;
       quick = Date.now() - began < 300 ? quick + 1 : 0;
       if (quick > 4) return stop('음성인식을 시작하지 못했어요.');
-      timer = setTimeout(run, 250);
+      timer = setTimeout(run, quick ? 250 : 30);
     };
     try { rec.start(); } catch { stop('음성인식을 시작하지 못했어요.'); }
   }
@@ -177,7 +245,7 @@ export function createVoice(onResult, onState) {
     start() {
       if (!SR) return onState(false, '이 브라우저는 음성인식을 지원하지 않아요. Chrome에서 열어 주세요.');
       wanted = true; quick = 0;
-      onState(true, '듣는 중…');
+      onState(true, '');
       run();
     },
     stop
