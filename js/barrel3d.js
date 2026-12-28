@@ -1,10 +1,9 @@
 // 통아저씨 3D 장면. 그리기와 움직임만 맡고, 규칙은 games/barrel.js 에 있다
-import * as T from './vendor/three.module.js';
+import { T, createStage, ease } from './stage3d.js';
 
 const TOP = 1.3;
 const REST = TOP + 0.1; // 평소 아저씨 목 높이
 const radius = (y) => 1.12 + 0.28 * (1 - (y / TOP) ** 2);
-const ease = (t) => 1 - (1 - t) ** 3;
 
 function paint(w, h, draw) {
   const c = document.createElement('canvas');
@@ -49,41 +48,8 @@ function plateTexture(number, used) {
 }
 
 export function createBarrel(canvas, onTap) {
-  const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  renderer.shadowMap.enabled = true;
-  renderer.toneMapping = T.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.15;
-  const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(30, 1, 0.1, 60);
-
-  const mat = (color, roughness = 0.35, more = {}) => new T.MeshPhysicalMaterial({ color, roughness, clearcoat: 0.6, clearcoatRoughness: 0.25, ...more });
-  const mesh = (geometry, material, parent, x = 0, y = 0, z = 0) => {
-    const m = new T.Mesh(geometry, material);
-    m.position.set(x, y, z);
-    m.castShadow = m.receiveShadow = true;
-    parent.add(m);
-    return m;
-  };
-  const ball = (r, material, parent, x, y, z, sx = 1, sy = 1, sz = 1) => {
-    const m = mesh(new T.SphereGeometry(r, 32, 24), material, parent, x, y, z);
-    m.scale.set(sx, sy, sz);
-    return m;
-  };
-
-  // 조명: 위에서 비추는 주 조명과, 앱 그림처럼 양옆의 분홍·하늘색 테두리 빛
-  scene.add(new T.HemisphereLight('#ffffff', '#5a4a80', 1.5));
-  const key = new T.DirectionalLight('#fff4e0', 2.1);
-  key.position.set(2.5, 6, 6);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  Object.assign(key.shadow.camera, { left: -3, right: 3, top: 4, bottom: -3, near: 1, far: 16 });
-  key.shadow.normalBias = 0.04;
-  scene.add(key);
-  for (const [color, x] of [['#ff2fd0', -6], ['#27d8ff', 6]]) {
-    const rim = new T.DirectionalLight(color, 3);
-    rim.position.set(x, 1.5, -3.5);
-    scene.add(rim);
-  }
+  const stage = createStage(canvas, () => zoomOut(0), tick);
+  const { scene, camera, mat, mesh, ball, move, wake } = stage;
 
   const shaker = new T.Group();   // 덜컹거림
   const spin = new T.Group();     // 드래그로 도는 부분
@@ -92,9 +58,7 @@ export function createBarrel(canvas, onTap) {
   shaker.add(spin);
   scene.add(shaker);
 
-  const floor = mesh(new T.CircleGeometry(3, 48), new T.ShadowMaterial({ opacity: 0.3 }), scene, 0, -TOP, 0);
-  floor.rotation.x = -Math.PI / 2;
-  floor.castShadow = false;
+  stage.floor(-TOP);
 
   // 통
   const line = Array.from({ length: 25 }, (_, i) => { const y = -TOP + i * TOP / 12; return new T.Vector2(radius(y), y); });
@@ -185,29 +149,16 @@ export function createBarrel(canvas, onTap) {
     return k;
   }
 
-  // ---- 움직임: 움직이는 것이 있을 때만 그린다 ----
-  const moves = new Set();
-  let frame = 0, last = 0, speed = 0, dragging = false, dead = false, slots = [], round = 0;
-  const wake = () => { if (!frame && !dead) { last = performance.now(); frame = requestAnimationFrame(loop); } };
-  function loop(now) {
-    frame = 0;
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  let speed = 0, dragging = false, slots = [], round = 0;
+  /** 손을 뗀 뒤에도 조금 더 돌다가 멈춘다. 계속 그려야 하면 true */
+  function tick(dt) {
     if (!dragging && speed) {
       spin.rotation.y += speed * dt;
       speed *= Math.exp(-dt * 2.6);
       if (Math.abs(speed) < 0.05) speed = 0;
     }
-    for (const m of [...moves]) {
-      m.t = Math.min(1, m.t + dt / m.dur);
-      m.step(m.t, dt);
-      if (m.t === 1) { moves.delete(m); m.done(true); }
-    }
-    renderer.render(scene, camera);
-    if (moves.size || speed || dragging) { frame = requestAnimationFrame(loop); }
+    return dragging || speed;
   }
-  /** 끝나면 true, 다시 시작하거나 나가서 끊기면 false */
-  const move = (dur, step) => new Promise((done) => { moves.add({ t: 0, dur, step, done }); wake(); });
-  const cancel = () => { for (const m of moves) m.done(false); moves.clear(); };
 
   /** 0 은 평소, 1 은 뒤로 물러나서 날아가는 아저씨까지 다 보이게 */
   function zoomOut(t) {
@@ -215,26 +166,9 @@ export function createBarrel(canvas, onTap) {
     camera.lookAt(0, 0.42 + t * 1.35, 0);
   }
 
-  function resize() {
-    const w = canvas.clientWidth, height = canvas.clientHeight;
-    if (!w || !height) return;
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    renderer.setSize(w, height, false);
-    camera.aspect = w / height;
-    camera.updateProjectionMatrix();
-    wake();
-  }
-  const watcher = new ResizeObserver(resize);
-  watcher.observe(canvas);
-
-  function clear(group) {
-    group.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); });
-    group.clear();
-  }
-
   function reset(count) {
-    cancel(); round++;
-    clear(slotsGroup); clear(hoops);
+    stage.cancel(); round++;
+    stage.clear(slotsGroup); stage.clear(hoops);
     zoomOut(0);
     speed = 0; spin.rotation.set(0, 0, 0); shaker.rotation.set(0, 0, 0);
     uncle.position.set(0, REST, 0); uncle.rotation.set(0, 0, 0); uncle.scale.setScalar(1);
@@ -378,9 +312,6 @@ export function createBarrel(canvas, onTap) {
         legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 30 + i * Math.PI) * 0.55 * fade; l.rotation.z = (i ? 1 : -1) * 0.38 * Math.min(1, t * 5); });
       });
     },
-    dispose() {
-      dead = true; cancel(); cancelAnimationFrame(frame); watcher.disconnect();
-      renderer.dispose(); renderer.forceContextLoss();
-    }
+    dispose: stage.dispose
   };
 }

@@ -1,15 +1,16 @@
 import { h, art, button, penaltyButton, sound, players, store } from '../core.js';
-import { pick, initials, hearInitials } from '../logic.js';
+import { pick, initials, hearInitials, numberIn } from '../logic.js';
 import { TWO, THREE } from '../initials.js';
 
 const TILES = ['#ff5c8a', '#6fd6ff', '#d4ff3f'];
+const MIN = 3, MAX = 60; // 한 사람당 시간(초)
 const SIZES = [['2', '2글자'], ['3', '3글자'], ['mix', '섞어서']];
 
 export default {
   id: 'chosung', name: '초성게임', desc: '초성 보고 단어 대기', color: '#ff9ec4',
   hint: '초성에 맞는 단어를 말하세요. “없는 단어”, “다른 초성”',
   mount(root, voice) {
-    let size = store.get('chosung-size', '2'), seconds = store.get('chosung-seconds', 7);
+    let size = store.get('chosung-size', '2'), seconds = store.get('chosung-time', 10);
     // stage: setup(고르기) → play(하는 중) → over(당첨)
     let stage = 'setup', turn = 0, words = [], letters = '', used = [], last = null, recent = [];
     let timer = null, deadline = 0, ticked = 0, ui = {};
@@ -17,16 +18,22 @@ export default {
     const halt = () => { clearInterval(timer); timer = null; };
     const next = (i, d = 1) => (i + d + players()) % players();
 
+    const setTime = (n) => { seconds = Math.min(MAX, Math.max(MIN, n)); store.set('chosung-time', seconds); };
+
     function setup() {
       halt(); stage = 'setup';
-      const choose = (list, now, set, unit = '') => h('div', { class: 'row' }, list.map(([value, label]) => h('button', {
+      const choose = (list, now, set) => h('div', { class: 'row' }, list.map(([value, label]) => h('button', {
         class: 'btn choice' + (value === now ? ' on' : ''), type: 'button', 'aria-pressed': String(value === now), onclick: () => { set(value); setup(); }
-      }, label + unit)));
+      }, label)));
+      const time = h('div', { class: 'big-label', role: 'status' }, seconds + '초');
+      const change = (d) => { setTime(seconds + d); time.textContent = seconds + '초'; };
       root.replaceChildren(h('h1', {}, '초성게임'), art('chosung', 140),
         h('p', { class: 'muted center' }, '차례대로 단어를 하나씩! 못 말하면 당첨이에요.'),
         choose(SIZES, size, (v) => { size = v; store.set('chosung-size', v); }),
         h('p', { class: 'muted center' }, '한 사람당 시간'),
-        choose([5, 7, 10].map((n) => [n, n]), seconds, (v) => { seconds = v; store.set('chosung-seconds', v); }, '초'),
+        h('div', { class: 'stepper' },
+          h('button', { type: 'button', 'aria-label': '시간 줄이기', onclick: () => change(-1) }, '▼'), time,
+          h('button', { type: 'button', 'aria-label': '시간 늘리기', onclick: () => change(1) }, '▲')),
         button('시작!', () => { turn = 0; draw(); }, 'green'),
         h('p', { class: 'muted center' }, '음성 켜기를 누르면 말한 단어를 듣고 알아서 넘어가요.'));
     }
@@ -119,6 +126,8 @@ export default {
           if (has('두글자', '2글자')) { size = '2'; return setup(); }
           if (has('세글자', '3글자')) { size = '3'; return setup(); }
           if (has('섞어')) { size = 'mix'; return setup(); }
+          const n = has('초') ? numberIn(list[0].replace(/초.*/, '')) : null;
+          if (n) { setTime(n); return setup(); }
           if (has('시작')) { turn = 0; draw(); }
           return;
         }

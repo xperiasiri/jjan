@@ -76,6 +76,18 @@ export const sound = {
     o.connect(g); g.connect(ac.destination);
     o.start(t); o.stop(t + dur);
   },
+  /** 바람 새는 소리 */
+  puff(dur = 0.3) {
+    this.unlock();
+    if (!ac) return;
+    const length = Math.floor(ac.sampleRate * dur), buffer = ac.createBuffer(1, length, ac.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / length) * 0.5;
+    const source = ac.createBufferSource(), filter = ac.createBiquadFilter();
+    filter.type = 'highpass'; filter.frequency.value = 2200;
+    source.buffer = buffer;
+    source.connect(filter); filter.connect(ac.destination);
+    source.start();
+  },
   /** 손뼉 소리: 짧은 잡음 */
   clap(delay = 0) {
     this.unlock();

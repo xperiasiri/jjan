@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech } from '../js/logic.js';
+import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { TWO, THREE } from '../js/initials.js';
 
@@ -148,4 +148,12 @@ test('이어서 한 말만 골라낸다', () => {
   assert.equal(f(['57'], '57', false, 500), null);
   assert.deepEqual(f(['30'], '57', false, 100), ['30']);
   assert.equal(f(['97'], '57', true, 500), null);
+});
+
+test('풍선이 터지는 범위', () => {
+  for (let n = 3; n <= 12; n++) for (const level of ['short', 'normal', 'long']) {
+    const [min, max] = balloonRange(n, level);
+    assert.ok(min >= 2 && max > min, `${n} ${level}`);
+  }
+  assert.deepEqual(balloonRange(5, 'normal'), [5, 20]);
 });

@@ -181,3 +181,7 @@ html { overflow-x: clip; }
 .time { height: 18px; border-radius: 9px; background: #2a274a; overflow: hidden; }
 .time i { display: block; height: 100%; border-radius: 9px; background: #7ee0a1; }
 .time i.hurry { background: #ff6b6b; }
+
+.balloon { cursor: pointer; height: calc(var(--w) * .93); touch-action: manipulation; }
+.pump-row .lime { flex: 2; padding: 22px 14px; }
+.stepper button { min-height: 52px; }
