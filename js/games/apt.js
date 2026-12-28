@@ -41,23 +41,15 @@ export default {
       sound.hush();
       if (player) { player.onended = null; player.pause(); URL.revokeObjectURL(player.src); player = null; }
     };
-    /** 층수를 보여 주고, 다 같이 셀 수 있게 1층부터 올라간다 */
+    /** 층수만 알려 준다. 세는 건 사람들이 직접 한다 */
     function reveal() {
       const f = rand(1, players() * 2);
       sound.beep(880, 0, 0.5);
       navigator.vibrate?.(200);
       floor.textContent = f + '층!';
       floor.classList.add('result');
-      status.textContent = '손을 차곡차곡 쌓으면서 같이 세요!';
-      for (let n = 1; n <= f; n++) later(() => {
-        floor.classList.toggle('result', n < f);
-        floor.textContent = n;
-        if (n < f) { sound.beep(440 + n * 15, 0, 0.12, 'triangle'); return; }
-        floor.textContent = f + '층 당첨!';
-        status.textContent = '지금 맨 위에 있는 손이 걸렸어요!';
-        sound.buzz();
-        penalty.hidden = false;
-      }, 1800 + (n - 1) * 800);
+      status.textContent = '손을 쌓으면서 같이 세세요!';
+      penalty.hidden = false;
     }
     function syllables(text) {
       floor.classList.remove('result');
