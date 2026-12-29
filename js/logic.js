@@ -245,7 +245,7 @@ export function hearInitials(list, letters, used = []) {
   return first.length === n && initials(first) ? { word: first, result: 'wrong' } : null;
 }
 
-/** 풍선이 터지는 순간의 [가장 빠른, 가장 늦은] 펌프 횟수. 한 사람이 평균 두 번쯤 넣는다고 본다 */
+/** 풍선이 터지는 순간의 [가장 빠른, 가장 늦은] 바람 양. 1은 한 차례에 넣는 가장 적은 양이다 */
 export function balloonRange(size, level) {
   const [min, max] = { short: [0.6, 2], normal: [1, 4], long: [2.5, 7] }[level];
   return [Math.max(2, Math.round(size * min)), Math.round(size * max)];

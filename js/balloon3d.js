@@ -6,8 +6,8 @@ const START = 0.72; // 처음 크기. 꽉 차면 1.55
 /** 풍선 옆모습: 아래는 뾰족하고 위는 둥글다. t 는 0(매듭)~1(꼭대기) */
 const side = (t) => new T.Vector2(Math.sin(Math.PI * t) * (0.55 + 0.45 * Math.min(1, t * 1.6)), 1.2 - 1.1 * Math.cos(Math.PI * t));
 
-export function createBalloon(canvas, onTap) {
-  const stage = createStage(canvas, aim);
+export function createBalloon(canvas, onAir) {
+  const stage = createStage(canvas, aim, tick);
   const { scene, camera, mat, mesh, ball, move, wake } = stage;
   function aim(shake = 0) {
     camera.position.set((Math.random() - 0.5) * shake, 1.7 + (Math.random() - 0.5) * shake, 9.4);
@@ -75,11 +75,10 @@ export function createBalloon(canvas, onTap) {
   mesh(new T.ConeGeometry(0.2, 0.34, 7, 1, true), skin, rag, 0, KNOT + 0.02, 0).rotation.x = Math.PI;
   skin.side = T.DoubleSide;
 
-  let size = START, fear = 0;
+  let size = START;
   const cool = new T.Color('#ff4f9a'), hot = new T.Color('#ff2020');
   /** f 는 0(여유)~1(터지기 직전). 커질수록 겁먹은 얼굴이 된다 */
   function mood(f) {
-    fear = f;
     skin.color.lerpColors(cool, hot, f);
     brows.forEach((b, i) => { b.rotation.z = Math.PI / 2 + (i ? -1 : 1) * (f * 0.6 + 0.08); b.position.y = 1.77 + f * 0.05; });
     eyes.forEach((e) => e.scale.setScalar(1 + f * 0.35));
@@ -90,28 +89,30 @@ export function createBalloon(canvas, onTap) {
   }
   const shape = (wobble = 0) => balloon.scale.set(size * (1 + wobble), size * (1 - wobble * 0.7), size * (1 + wobble));
 
-  canvas.onclick = () => onTap();
+  /** 누르고 있는 동안: 펌프가 오르내리고 풍선이 커진다. onAir(dt) 가 크기(0~1)를 정한다 */
+  let blowing = false, beat = 0;
+  function tick(dt) {
+    if (!blowing) return false;
+    const level = onAir(dt);
+    beat += dt;
+    size = START + (1.55 - START) * level;
+    mood(level);
+    shape(blowing ? Math.sin(beat * 26) * (0.012 + level * 0.025) : 0);
+    plunger.position.y = FLOOR + 0.89 + Math.cos(beat * 14) * 0.21;
+    return blowing;
+  }
 
   return {
     reset() {
       stage.cancel(); stage.clear(bits);
-      size = START; mood(0); shape(); aim();
+      blowing = false; size = START; mood(0); shape(); aim();
       balloon.visible = true; rag.visible = false;
       balloon.rotation.set(0, 0, 0);
       plunger.position.y = FLOOR + 1.1;
       wake();
     },
-    /** 펌프질 한 번. level(0~1) 만큼 커진다 */
-    async pump(level) {
-      if (!await move(0.13, (t) => { plunger.position.y = FLOOR + 1.1 - 0.42 * ease(t); })) return false;
-      const from = size, to = START + (1.55 - START) * level, f0 = fear;
-      move(0.3, (t) => { plunger.position.y = FLOOR + 0.68 + 0.42 * t; });
-      return move(0.42, (t) => {
-        size = from + (to - from) * ease(Math.min(1, t * 1.8));
-        mood(f0 + (level - f0) * t);
-        shape(Math.sin(t * Math.PI * 3) * 0.06 * (1 - t));
-      });
-    },
+    /** 바람을 넣기 시작하거나 멈춘다 */
+    hold(on) { blowing = on; if (on) wake(); else { shape(); wake(); } },
     /** 터질 듯 부들부들 */
     tremble(dur, power) {
       return move(dur, (t) => {

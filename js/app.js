@@ -92,6 +92,8 @@ function closeWheel() {
   showHeader();
 }
 document.addEventListener('open-wheel', openWheel);
+// 길게 눌러도 "모두 선택" 같은 메뉴가 뜨지 않게 한다. 글자를 쓰는 칸은 그대로 둔다
+document.addEventListener('contextmenu', (e) => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
 window.addEventListener('popstate', closeWheel);
 
 function open(id) {

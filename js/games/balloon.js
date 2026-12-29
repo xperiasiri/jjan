@@ -1,98 +1,114 @@
 import { h, button, penaltyButton, sound, players, store } from '../core.js';
 import { rand, balloonRange, numberIn } from '../logic.js';
 
+const UNIT = 0.5; // 이만큼(초) 누르면 바람 한 번. 한 차례에 적어도 한 번은 넣어야 넘어간다
 const LEVELS = [['short', '짧게'], ['normal', '보통'], ['long', '길게']];
 
 export default {
   id: 'balloon', name: '풍선 펌프', desc: '터뜨리면 당첨!', color: '#ff8fc0',
-  hint: '“한 번”, “두 번”, “세 번”, “넘겨”. “다시”',
+  hint: '“한 번”, “두 번”, “세 번”. “다시”',
   mount(root) {
     let level = store.get('balloon-level', 'normal');
-    let scene = null, limit = 0, most = 1, total = 0, turn = 0, mine = 0, busy = false, over = false, round = 0, alive = true;
+    let scene = null, limit = 0, most = 1, total = 0, turn = 0, mine = 0, goal = 0, beat = 0, holding = false, busy = false, over = false, round = 0, alive = true;
     const info = h('p', { class: 'turn', role: 'status' }, '풍선을 가져오는 중…');
     const canvas = h('canvas', { class: 'barrel balloon', role: 'img', 'aria-label': '점점 커지는 풍선' });
     const penalty = penaltyButton(true);
-    const blow = button('바람 넣기!', () => pump(), 'lime tall');
-    const give = button('넘기기', () => pass(), 'blue');
-    const moves = h('div', { class: 'row pump-row' }, blow, give);
+    const blow = button('', null, 'lime tall pump');
     const choices = h('div', { class: 'row' });
     const again = button('다시 하기', () => reset(), 'green');
-    moves.hidden = again.hidden = true;
+    blow.hidden = again.hidden = true;
 
     function draw() {
-      info.replaceChildren('지금 차례: ', h('b', {}, `${turn + 1}번`), ` · 넣은 바람 ${mine}/3`);
+      info.replaceChildren('지금 차례: ', h('b', {}, `${turn + 1}번`));
+      blow.textContent = holding ? '부우우우…' : mine ? '조금만 더!' : '꾹 누르기';
       blow.disabled = busy;
-      give.disabled = busy || !mine;
-      choices.hidden = total > 0;
-      again.hidden = !total;
+      choices.hidden = holding || total > 0;
+      again.hidden = !holding && !total;
     }
     function reset() {
       if (!scene) return;
       round++;
       const [min, max] = balloonRange(players(), level);
       limit = rand(min, max); most = max;
-      total = turn = mine = 0; busy = over = false;
+      total = turn = mine = goal = 0; holding = busy = over = false;
       scene.reset();
-      moves.hidden = false; penalty.hidden = true;
+      blow.hidden = false; penalty.hidden = true;
       choices.replaceChildren(...LEVELS.map(([id, label]) => h('button', {
         class: 'btn choice' + (id === level ? ' on' : ''), type: 'button', 'aria-pressed': String(id === level),
         onclick: () => { level = id; store.set('balloon-level', id); reset(); }
       }, label)));
       draw();
     }
-    function pass() {
-      if (busy || over || !mine) return;
-      turn = (turn + 1) % players(); mine = 0;
-      sound.beep(620, 0, 0.08, 'triangle'); sound.beep(830, 0.08, 0.1, 'triangle');
+    /** 누르기 시작. seconds 를 주면(말로 할 때) 그만큼 넣고 저절로 뗀다 */
+    function press(seconds = 0) {
+      if (!scene || busy || over || holding) return;
+      sound.unlock();
+      holding = true; goal = seconds; beat = 0;
+      scene.hold(true);
       draw();
     }
-    /** 터졌거나 도중에 끊기면 false */
-    async function pump() {
-      if (!scene || busy || over) return false;
+    /** 누르고 있는 동안 매 장면 불린다. 풍선 크기(0~1)를 돌려준다 */
+    function air(dt) {
+      total += dt / UNIT; mine += dt; beat -= dt;
+      const share = Math.min(1, total / most); // 가장 오래 버틸 때를 기준으로 커지므로, 크기만 봐서는 언제 터질지 모른다
+      if (total >= limit) { holding = false; scene.hold(false); burst(round); return share; }
+      if (beat <= 0) {
+        beat = 0.22;
+        sound.puff(0.3); sound.slide(170 + share * 420, 200 + share * 470, 0.24);
+        navigator.vibrate?.(20);
+      }
+      if (goal && mine >= goal) release();
+      return share;
+    }
+    /** 손을 뗐다. 가끔 터질 듯 떨다가 다음 사람으로 넘어간다 */
+    async function release() {
+      if (!holding) return;
       const now = round;
+      holding = false;
+      scene.hold(false);
+      if (mine < UNIT) return draw();
       busy = true;
-      total++; mine++;
-      sound.unlock(); draw();
-      const share = total / most; // 가장 오래 버틸 때를 기준으로 커지므로, 크기만 봐서는 언제 터질지 모른다
-      sound.puff(0.3); sound.slide(170 + share * 200, 300 + share * 500, 0.28);
-      navigator.vibrate?.(30);
-      if (!await scene.pump(share)) return false;
-      const hit = total >= limit;
-      if (hit || Math.random() < 0.12 + share * 0.3) {
+      draw();
+      if (Math.random() < 0.12 + total / most * 0.3) {
         const seconds = 0.5 + Math.random() * 0.6;
         info.replaceChildren('부들부들…');
         for (let t = 0; t < seconds; t += 0.13) sound.beep(rand(900, 1300), t, 0.07, 'triangle');
         navigator.vibrate?.(Array(Math.ceil(seconds / 0.06)).fill(30));
-        if (!await scene.tremble(seconds, 0.07)) return false;
+        if (!await scene.tremble(seconds, 0.07)) return;
       }
-      if (now !== round) return false;
-      if (hit) { burst(now); return false; }
+      if (now !== round) return;
       busy = false;
-      if (mine === 3) pass(); else draw();
-      return true;
+      turn = (turn + 1) % players(); mine = 0;
+      sound.beep(620, 0, 0.08, 'triangle'); sound.beep(830, 0.08, 0.1, 'triangle');
+      draw();
     }
     async function burst(now) {
       over = true;
-      moves.hidden = true;
+      blow.hidden = true;
       info.replaceChildren(h('span', { class: 'result-line red-text' }, `펑! ${turn + 1}번 당첨!`));
       sound.puff(0.5); sound.clap(); sound.clap(0.03); sound.beep(140, 0, 0.35, 'square');
       navigator.vibrate?.([400, 60, 200]);
       await scene.pop();
       if (now === round) penalty.hidden = false;
     }
-    /** 말로 "두 번" 이라고 하면 두 번 넣고 넘긴다 */
-    async function pumpTimes(n) {
-      if (busy || over || mine) return;
-      for (let i = 0; i < n; i++) if (!await pump()) return;
-      if (n < 3) pass();
+    for (const el of [blow, canvas]) {
+      el.onpointerdown = (e) => {
+        if (e.button) return;
+        try { el.setPointerCapture(e.pointerId); } catch { /* 손가락이 밖으로 나가면 떼는 것으로 친다 */ }
+        press();
+      };
+      el.onpointerup = el.onpointercancel = el.onlostpointercapture = release;
     }
+    blow.onkeydown = (e) => { if (!e.repeat && [' ', 'Enter'].includes(e.key)) press(); };
+    blow.onkeyup = release;
+    window.addEventListener('blur', release);
 
     root.append(h('h1', {}, '풍선 펌프'),
-      h('p', { class: 'muted' }, '차례마다 바람을 1~3번 넣고 넘기세요. 터뜨리면 당첨!'),
-      info, canvas, penalty, moves, choices, again);
+      h('p', { class: 'muted' }, '누르고 있는 동안 풍선이 커져요. 손을 떼면 다음 사람! 터뜨리면 당첨!'),
+      info, canvas, penalty, blow, choices, again);
     import('../balloon3d.js').then(({ createBalloon }) => {
       if (!alive) return;
-      scene = createBalloon(canvas, pump);
+      scene = createBalloon(canvas, air);
       reset();
     }).catch((e) => {
       console.error(e);
@@ -109,11 +125,10 @@ export default {
       isAnswer: (list) => count(list) > 0,
       command({ has, list }) {
         if (has('다시', '한판')) return reset();
-        if (has('넘겨', '넘길', '넘기', '패스')) return pass();
         const n = count(list);
-        if (n) pumpTimes(n);
+        if (n && !mine) press(n * UNIT);
       },
-      unmount() { alive = false; round++; scene?.dispose(); }
+      unmount() { alive = false; window.removeEventListener('blur', release); round++; scene?.dispose(); }
     };
   }
 };
