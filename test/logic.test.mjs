@@ -240,3 +240,22 @@ test('초성게임: 숫자나 비슷한 소리로 적힌 말', () => {
   assert.deepEqual(freshSpeech(['가수감사'], '가수', true, 500, (l) => l[0] === '감사'), ['감사']);
   assert.equal(freshSpeech(['오십이십'], '오십', true, 500, () => true), null);
 });
+
+test('주루마블: 판과 이동', async () => {
+  const { SIZE, LEVELS, CARDS, squares, cellAt, walk } = await import('../js/marble.js');
+  assert.equal(new Set(Array.from({ length: SIZE }, (_, i) => cellAt(i).join())).size, SIZE);
+  for (let i = 0; i < SIZE; i++) { const [a, b] = cellAt(i), [c, d] = cellAt((i + 1) % SIZE); assert.equal(Math.abs(a - c) + Math.abs(b - d), 1); }
+  assert.deepEqual(walk(18, 4), { path: [19, 0, 1, 2], lap: true });
+  assert.deepEqual(walk(1, -2), { path: [0, 19], lap: false });
+  assert.equal(squares('normal', { 0: '안 바뀜', 1: '노래' })[1].name, '노래');
+  assert.equal(squares('normal', { 0: '안 바뀜' })[0].name, '출발');
+  assert.equal(squares()[5].kind, 'island'); assert.equal(squares()[10].kind, 'store');
+  // 남자 목소리에 빠진 말이 없다
+  const { clipsFor } = await import('../js/clips.js');
+  for (const level of Object.keys(LEVELS)) for (const s of squares(level)) assert.ok(clipsFor(s.name + '!'), s.name);
+  for (const c of CARDS) assert.ok(clipsFor(c.name), c.name);
+  for (let n = 1; n <= 24; n++) assert.ok(clipsFor(n + '층!'));
+  for (let n = 1; n <= 12; n++) assert.ok(clipsFor(n + '번 당첨'));
+  for (const s of seats(12)) assert.equal(clipsFor(seatName(s) + ', 원샷')?.length, 2, s);
+  assert.equal(clipsFor('본인, 직접 적은 벌칙'), null);
+});

@@ -18,10 +18,11 @@ import quiz from './games/quiz.js';
 import mine from './games/mine.js';
 import finger from './games/finger.js';
 import color from './games/color.js';
+import marble from './games/marble.js';
 
 // 새 게임은 js/games/ 에 파일을 만들고 여기와 sw.js 의 FILES 에 추가한다
 // 벌칙 룰렛(wheel)은 게임이 아니라 어느 화면에서든 열었다 닫는 도구다
-const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race, barrel, chosung, balloon, seven, count31, quiz, mine, finger, color];
+const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race, barrel, chosung, balloon, seven, count31, quiz, mine, finger, color, marble];
 const HOME_HINT = '게임 이름이나 “여섯 명”을 말하세요. “설정”';
 
 const view = document.getElementById('view');
@@ -152,12 +153,25 @@ function settings() {
   draw();
   const status = h('p', { class: 'muted', role: 'status' }, window.Notification?.permission === 'granted' ? '알림이 켜져 있어요.' : '');
   view.append(h('h1', {}, '설정'), h('h2', {}, '게임 순서'), list,
+    voicePicker(),
     voiceReport(),
     h('h2', {}, '새 게임 알림'),
     h('p', { class: 'muted' }, '새 버전이 올라오면 앱 위쪽에 업데이트 버튼이 떠요. 앱을 닫아 둔 동안의 알림은 휴대폰 상황에 따라 늦거나 안 올 수 있어요.'),
     button('알림 켜기', async () => { status.textContent = await enableAlerts(); }, 'lime'),
     status,
     h('p', { class: 'muted' }, '버전 ' + (store.get('version', '') || '확인 중')));
+}
+
+function voicePicker() {
+  const buttons = [['basic', '기본'], ['male', '남자']].map(([id, name]) => {
+    const b = button(name, () => { store.set('voice', id); draw(); sound.unlock(); sound.hush(); sound.say('8층!'); }, 'choice');
+    b.dataset.id = id;
+    return b;
+  });
+  const draw = () => buttons.forEach((b) => { const on = b.dataset.id === store.get('voice', 'basic'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  draw();
+  return h('div', {}, h('h2', {}, '읽어 주는 목소리'), h('div', { class: 'row' }, buttons),
+    h('p', { class: 'muted' }, '남자 목소리는 AI(Supertonic 3)로 만들었어요. 직접 적은 벌칙은 기본 목소리로 읽어요.'));
 }
 
 /** 음성인식이 안 될 때 무엇이 들렸는지 복사한다 */

@@ -1,6 +1,7 @@
 // 소리, 음성인식, 저장, 화면 요소 도우미
 
 import { freshSpeech } from './logic.js';
+import { CLIPS, clipsFor } from './clips.js';
 
 /** h('button', {class:'btn', onclick}, '글자') */
 export function h(tag, props = {}, ...children) {
@@ -35,13 +36,14 @@ const GALLOP = [
   [HB, 5], [A, 1], [G, 1], [F, 1], [E, 2], [G, 2], [E, 2], [B, 1], [B, 1]
 ];
 
-let ac;
+let ac, male = null, maleSource = null, talkUntil = 0, sayTurn = 0;
 export const sound = {
   unlock() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ac ||= new AC();
     if (ac.state === 'suspended') ac.resume();
+    this.loadMale();
   },
   beep(freq, delay = 0, dur = 0.2, type = 'sine') {
     this.unlock();
@@ -145,7 +147,33 @@ export const sound = {
   koreanVoices() {
     return (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.replace('_', '-').startsWith('ko'));
   },
-  say(text) {
+  /** 남자 목소리 파일을 미리 받아 둔다 */
+  loadMale() {
+    if (store.get('voice', 'basic') !== 'male') return null;
+    male ||= fetch('sound/male.m4a').then((r) => { if (!r.ok) throw new Error('소리 파일 없음'); return r.arrayBuffer(); }).then((data) => ac.decodeAudioData(data)).catch(() => { male = null; return null; });
+    return male;
+  },
+  /** 앱이 말하는 중인가. 그 소리를 사람 말로 듣지 않으려고 본다 */
+  get talking() { return !!window.speechSynthesis?.speaking || Date.now() < talkUntil; },
+  async say(text) {
+    const mine = ++sayTurn, clips = clipsFor(text);
+    if (clips && ac) {
+      const buffer = await this.loadMale();
+      if (mine !== sayTurn) return; // 기다리는 사이에 다른 말이 시작됐거나 멈췄다
+      if (buffer) {
+        const out = maleSource = ac.createGain();
+        out.connect(ac.destination);
+        let at = ac.currentTime;
+        for (const [start, length] of clips) {
+          const source = ac.createBufferSource();
+          source.buffer = buffer; source.connect(out);
+          source.start(at, start, length);
+          at += length + 0.12;
+        }
+        talkUntil = Date.now() + (at - ac.currentTime) * 1000 + 300;
+        return;
+      }
+    }
     if (!window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'ko-KR'; u.rate = 1.1;
@@ -178,7 +206,7 @@ export const sound = {
     }
     return () => out.disconnect();
   },
-  hush() { window.speechSynthesis?.cancel(); }
+  hush() { sayTurn++; talkUntil = 0; maleSource?.disconnect(); maleSource = null; window.speechSynthesis?.cancel(); }
 };
 
 /**
@@ -206,7 +234,7 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
     const before = [used, spent, spentAt, sure], text = raw;
     used = at; spent = text; spentAt = Date.now(); sure = confident;
     // 앱이 읽어 주는 소리와, 마이크가 다시 켜지자마자 또 온 같은 말은 버린다
-    if (window.speechSynthesis?.speaking || (text === last && Date.now() - began < 600)) return note('  버림: ' + list[0]);
+    if (sound.talking || (text === last && Date.now() - began < 600)) return note('  버림: ' + list[0]);
     last = text;
     const understood = onResult(list) !== false;
     note(`  ${understood ? '사용' : '모르는 말'}: ${list[0]}`);
