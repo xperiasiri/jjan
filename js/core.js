@@ -36,7 +36,7 @@ const GALLOP = [
   [HB, 5], [A, 1], [G, 1], [F, 1], [E, 2], [G, 2], [E, 2], [B, 1], [B, 1]
 ];
 
-let ac, male = null, maleSource = null, talkUntil = 0, sayTurn = 0;
+let ac, male = null, maleSource = null, talkUntil = 0, sayTurn = 0, speaking = null;
 export const sound = {
   unlock() {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -155,6 +155,7 @@ export const sound = {
   },
   /** 앱이 말하는 중인가. 그 소리를 사람 말로 듣지 않으려고 본다 */
   get talking() { return !!window.speechSynthesis?.speaking || Date.now() < talkUntil; },
+  /** 읽어 준다. 다 읽거나 멈추면 끝나는 약속을 돌려준다 */
   async say(text) {
     const mine = ++sayTurn, clips = clipsFor(text);
     if (clips && ac) {
@@ -170,8 +171,9 @@ export const sound = {
           source.start(at, start, length);
           at += length + 0.12;
         }
-        talkUntil = Date.now() + (at - ac.currentTime) * 1000 + 300;
-        return;
+        const long = (at - ac.currentTime) * 1000;
+        talkUntil = Date.now() + long + 300;
+        return new Promise((done) => { setTimeout(done, long); });
       }
     }
     if (!window.speechSynthesis) return;
@@ -179,7 +181,13 @@ export const sound = {
     u.lang = 'ko-KR'; u.rate = 1.1;
     const voices = this.koreanVoices(), voice = voices.find((v) => /natural|neural|google/i.test(v.name)) || voices[0];
     if (voice) u.voice = voice;
-    speechSynthesis.speak(u);
+    speaking = u; // 붙잡아 두지 않으면 읽는 도중에 지워져 끝난 것을 알 수 없다
+    return new Promise((done) => {
+      // 끝났다고 알려 주지 않는 휴대폰도 있어서 글자 수만큼만 기다린다
+      const limit = setTimeout(done, 1500 + text.length * 220);
+      u.onend = u.onerror = () => { clearTimeout(limit); if (speaking === u) speaking = null; done(); };
+      speechSynthesis.speak(u);
+    });
   },
   /**
    * "아파트" 구호 박자. unit(초)은 8분음표 길이. 준비 네 번 뒤에 "아·파·트·쉬고"를 times 번 친다.
@@ -226,7 +234,7 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null, wanted = false, ready = false, latest = '', timer = null, quick = 0, began = 0;
   let last = '', told = '';
-  let pending = null, settle = null, at = -1, used = -1, raw = '', spent = '', spentAt = 0, sure = false, own = -1;
+  let held = 0, pending = null, settle = null, at = -1, used = -1, raw = '', spent = '', spentAt = 0, sure = false, own = -1;
 
   function spend(list, confident) {
     clearTimeout(settle);
@@ -251,6 +259,9 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
   }
   function run() {
     if (!wanted) return;
+    // 읽어 주는 중에 마이크를 켜면 휴대폰이 그 소리를 끊는다. 다 읽은 뒤에 켠다(12초 넘게는 기다리지 않는다)
+    if (sound.talking && (held += 60) < 12000) { timer = setTimeout(run, 60); return; }
+    held = 0;
     began = Date.now();
     at = used = own = -1; spent = latest = told = '';
     rec = new SR();

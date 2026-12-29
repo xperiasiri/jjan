@@ -30,7 +30,7 @@ export default {
     const penalty = { title: '벌칙', max: 12, length: LENGTH, items: store.get('penalties', ['원샷', '반샷', '노래 한 소절', '애교', '물 마시기']), key: 'penalties' };
     let odds = store.get('wheel-odds', 70);
     let order = store.get('wheel-order', 'penalty');
-    let result = null, mode = 'idle', timer = null, frame = 0, news = [];
+    let result = null, mode = 'idle', timer = null, frame = 0, news = [], closed = false;
     const outerEl = h('div', { class: 'wheel outer' });
     const innerEl = h('div', { class: 'wheel inner' });
     const outerPointer = h('div', { class: 'pointer', 'aria-hidden': 'true' });
@@ -143,17 +143,19 @@ export default {
         got[first] = a;
         box.className = 'wheel-box';
         sound.beep(880, 0, 0.15); sound.beep(1175, 0.15, 0.3);
-        sound.say(label(first, a));
+        const told = sound.say(label(first, a));
         news = [h('div', { class: 'huge reveal' }, label(first, a)), h('p', { class: 'center' }, first === 'penalty' ? '과연 누가 걸릴까…?' : '과연 무슨 벌칙일까…?')];
         render();
-        timer = setTimeout(() => turn(second, 4.8, (b) => {
+        // 긴 벌칙은 다 읽은 다음에 돌린다. 도는 소리에 말이 묻히지 않게
+        const next = () => turn(second, 4.8, (b) => {
           got[second] = b;
           box.className = 'wheel-box';
           result = { a: got.who, b: got.penalty }; mode = 'result'; render();
           [880, 1109, 1319, 1760].forEach((f, i) => sound.beep(f, i * 0.11, i === 3 ? 0.6 : 0.12, 'square'));
           navigator.vibrate?.([120, 60, 300]);
           sound.say(`${seatName(who[result.a])}, ${penalty.items[result.b]}`);
-        }), 1500);
+        });
+        timer = setTimeout(async () => { await told; if (!closed) timer = setTimeout(next, 200); }, 1300);
       });
     }
     function keep() { mode = 'idle'; render(); }
@@ -192,7 +194,7 @@ export default {
         else if (mode === 'result') { if (has('유지')) keep(); else if (has('변경', '바꿔')) edit(); }
         else if (has('돌려', '돌리')) spin();
       },
-      unmount() { clearTimeout(timer); cancelAnimationFrame(frame); sound.hush(); }
+      unmount() { closed = true; clearTimeout(timer); cancelAnimationFrame(frame); sound.hush(); }
     };
   }
 };
