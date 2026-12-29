@@ -4,14 +4,14 @@ import { pickShare, spinPlan, whoSlots, penaltySlots, seats, seatName } from '..
 const ODDS = [[0, '똑같이'], [50, '50%'], [70, '70%'], [90, '90%']];
 
 const ORDERS = [['penalty', '벌칙 먼저'], ['who', '사람 먼저'], ['random', '랜덤']];
-const PENALTY_COLORS = ['#ffc94d', '#6fd6ff', '#ff8f8f', '#9be88b', '#d9b3ff', '#ffa766', '#7fe3cf', '#ff9fd6'];
+const PENALTY_COLORS = ['#ffc94d', '#6fd6ff', '#ff8f8f', '#9be88b', '#d9b3ff', '#ffa766', '#7fe3cf', '#ff9fd6', '#e6ec6a', '#a9b8ff', '#d9b38c', '#c9d3dc'];
 
 /** 칸 크기의 합이 곧 당첨 확률이다 */
-function paint(wheel, items, slots, radius, color) {
+function paint(wheel, items, slots, radius, color, band = 0) {
   let end = 0;
   const cuts = slots.map(({ share }) => { const from = end; end += share * 360; return { from, to: end, mid: (from + end) / 2 }; });
   wheel.style.background = `conic-gradient(${slots.map((s, i) => `#15132b ${cuts[i].from}deg ${cuts[i].from + 0.8}deg, ${color(s.item)} ${cuts[i].from + 0.8}deg ${cuts[i].to}deg`).join(',')})`;
-  wheel.replaceChildren(...slots.map(({ item, share }, i) => h('span', { style: `transform:translate(-50%,-50%) rotate(${cuts[i].mid}deg) translateY(-${radius}px)${share < 0.13 ? ' rotate(90deg)' : ''}${share < 0.03 ? ';font-size:9px' : ''}` }, share < 0.018 ? '' : items[item])));
+  wheel.replaceChildren(...slots.map(({ item, share }, i) => h('span', { style: `transform:translate(-50%,-50%) rotate(${cuts[i].mid}deg) translateY(-${radius}px)${share < 0.13 ? ' rotate(90deg)' : ''}${share < 0.03 ? ';font-size:9px' : ''}${band ? `;max-width:${share < 0.13 ? band : Math.round(share * 2 * Math.PI * radius * 0.85)}px` : ''}` }, share < 0.018 ? '' : items[item])));
 }
 
 export default {
@@ -19,7 +19,7 @@ export default {
   hint: '“돌려”, “유지”, “변경” 다음에 새 벌칙 말하기',
   mount(root) {
     const who = seats(players());
-    const penalty = { title: '벌칙', max: 8, length: 12, items: store.get('penalties', ['원샷', '반샷', '노래 한 소절', '애교', '물 마시기']), key: 'penalties' };
+    const penalty = { title: '벌칙', max: 12, length: 12, items: store.get('penalties', ['원샷', '반샷', '노래 한 소절', '애교', '물 마시기']), key: 'penalties' };
     let odds = store.get('wheel-odds', 70);
     let order = store.get('wheel-order', 'penalty');
     let result = null, mode = 'idle', timer = null, frame = 0, news = [];
@@ -35,7 +35,7 @@ export default {
     const panel = h('div', { class: 'panel' });
 
     function paintAll() {
-      paint(outerEl, penalty.items, wheels.penalty.slots(), 128, (i) => PENALTY_COLORS[i]);
+      paint(outerEl, penalty.items, wheels.penalty.slots(), 128, (i) => PENALTY_COLORS[i], 66);
       paint(innerEl, who, wheels.who.slots(), 62, (i) => (i ? ['#2f6fb0', '#8a2f6b'][i % 2] : '#5b3fd1'));
     }
     function update(items) {

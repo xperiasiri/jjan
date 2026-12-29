@@ -88,6 +88,7 @@ html { overflow-x: clip; }
 .voice-box .mic.ready { color: #d4ff3f; }
 .wheel span { position: absolute; left: 50%; top: 50%; white-space: nowrap; font-weight: 700; }
 .wheel.outer { left: 5px; top: 16px; width: 330px; height: 330px; color: #15132b; font-size: 13px; }
+.wheel.outer span { width: max-content; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-align: center; line-height: 1.1; }
 .wheel.inner { left: 75px; top: 86px; width: 190px; height: 190px; border: 4px solid #15132b; font-size: 12px; }
 .hub { position: absolute; left: 147px; top: 158px; width: 46px; height: 46px; border-radius: 50%; background: #15132b; }
 .pointer { position: absolute; left: 156px; top: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 28px solid #fff; }

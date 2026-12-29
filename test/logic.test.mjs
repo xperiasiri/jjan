@@ -25,7 +25,7 @@ test('룰렛 칸을 쪼개도 확률이 같고, 막판 연출이 결과를 바�
     while (left >= list[i]) left -= list[i++];
     return i;
   };
-  for (const slots of [whoSlots(3, 70), whoSlots(12, 90), whoSlots(12, 0), penaltySlots(2), penaltySlots(8)]) {
+  for (const slots of [whoSlots(3, 70), whoSlots(12, 90), whoSlots(12, 0), penaltySlots(2), penaltySlots(8), penaltySlots(12)]) {
     const list = slots.map((s) => s.share), size = list.length;
     slots.forEach((s, i) => assert.notEqual(s.item, slots[(i + 1) % size].item));
     for (let i = 0; i < size; i++) for (const dir of [1, -1]) for (const kind of ['over', 'short', 'plain']) {

@@ -1,5 +1,5 @@
 // VERSION 은 tools/release.js 가 올린다. 이 값이 바뀌어야 휴대폰이 새 버전을 받는다.
-const VERSION = '1.13.0';
+const VERSION = '1.13.1';
 const CACHE = 'jjan-' + VERSION;
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
