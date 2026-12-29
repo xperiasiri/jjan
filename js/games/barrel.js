@@ -1,4 +1,4 @@
-import { h, button, penaltyButton, sound, players, store } from '../core.js';
+import { h, button, penaltyButton, sound, players, store, keeper } from '../core.js';
 import { rand, numberIn } from '../logic.js';
 
 const COLORS = ['#ff4d5e', '#3d8bff', '#ffd23c', '#35c46a', '#b36bff', '#ff8a2b', '#27d3e6', '#ff6fc2', '#a8e02f', '#8a5a3c', '#f4f4ff', '#4a4a68'];
@@ -8,6 +8,7 @@ export default {
   hint: '구멍 번호를 말하세요. 예: “칠 번”. “다시”',
   mount(root) {
     let each = store.get('barrel-each', 2);
+    const keep = keeper('barrel');
     let scene = null, trap = 0, turn = 0, used = new Set(), busy = false, over = false, round = 0, alive = true;
     const info = h('p', { class: 'turn', role: 'status' }, '통을 가져오는 중…');
     const canvas = h('canvas', { class: 'barrel', role: 'img', 'aria-label': '칼을 꽂는 나무통' });
@@ -28,7 +29,7 @@ export default {
     function reset() {
       if (!scene) return;
       const count = players() * each;
-      round++;
+      round++; keep.clear();
       trap = rand(1, count); turn = 0; used = new Set(); busy = over = false;
       scene.reset(count);
       choices.hidden = false; penalty.hidden = again.hidden = true;
@@ -50,6 +51,7 @@ export default {
       sound.clap(); sound.beep(170, 0, 0.12, 'triangle');
       navigator.vibrate?.(35);
       const hit = n === trap;
+      if (hit) keep.clear(); else keep.save({ each, trap, used: [...used] });
       // 함정이 아니어도 가끔 덜컹거려서 끝까지 모르게 한다
       if (hit || Math.random() < 0.3) {
         info.replaceChildren('덜컹덜컹…');
@@ -74,7 +76,15 @@ export default {
     import('../barrel3d.js').then(({ createBarrel }) => {
       if (!alive) return;
       scene = createBarrel(canvas, stab);
+      const old = keep.load();
+      if (old) each = old.each;
       reset();
+      if (!old) return;
+      trap = old.trap;
+      old.used.forEach((n) => { scene.put(n, COLORS[who()]); used.add(n); turn++; });
+      choices.hidden = true; again.hidden = false;
+      showTurn();
+      keep.save(old);
     }).catch((e) => {
       console.error(e);
       canvas.hidden = true;

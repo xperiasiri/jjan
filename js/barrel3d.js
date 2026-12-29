@@ -250,6 +250,17 @@ export function createBarrel(canvas, onTap) {
       if (Math.abs(d) < 0.9) return true;
       return move(0.25 + Math.abs(d) * 0.12, (t) => { if (!dragging) spin.rotation.y = start + d * ease(t); });
     },
+    /** 움직임 없이 이미 꽂혀 있는 칼로 놓는다 */
+    put(n, color) {
+      const s = slots[n - 1], knife = makeKnife(color);
+      s.used = true;
+      knife.rotation.set(-0.42, Math.PI, 0, 'YXZ');
+      knife.position.set(0, s.hole, 0.1);
+      s.group.add(knife);
+      s.plate.material.map.dispose();
+      s.plate.material.map = plateTexture(n, true);
+      stage.wake();
+    },
     async stab(n, color) {
       const s = slots[n - 1];
       s.used = true;

@@ -1,4 +1,4 @@
-import { h, art, button, penaltyButton, sound, store } from '../core.js';
+import { h, art, button, penaltyButton, sound, store, keeper } from '../core.js';
 import { rand } from '../logic.js';
 
 export default {
@@ -6,7 +6,8 @@ export default {
   hint: '“시작”, “멈춰”',
   mount(root) {
     const cfg = { total: 180, minGap: 10, maxGap: 30, ...store.get('timer', {}) };
-    let left = cfg.total, iv = null, clearDing = null;
+    const keep = keeper('timer');
+    let left = Math.min(cfg.total, keep.load() ?? cfg.total), iv = null, clearDing = null;
     const clock = h('div', { class: 'clock' });
     const ding = h('div', { class: 'ding', role: 'status' });
     const penalty = penaltyButton(true);
@@ -23,7 +24,7 @@ export default {
         cfg[key] = Math.min(max, Math.max(min, cfg[key] + d));
         // 최소가 최대보다 커지지 않게 함께 움직인다
         if (cfg.minGap > cfg.maxGap) cfg[key === 'minGap' ? 'maxGap' : 'minGap'] = cfg[key];
-        if (key === 'total') left = cfg.total;
+        if (key === 'total') { left = cfg.total; keep.clear(); }
         store.set('timer', cfg);
         draw();
       };
@@ -49,6 +50,7 @@ export default {
         const now = Date.now();
         left = Math.max(0, Math.ceil((end - now) / 1000));
         if (left === 0) {
+          keep.clear();
           [0, 0.35, 0.7].forEach((d) => sound.beep(990, d, 0.3));
           navigator.vibrate?.([300, 100, 300]);
           ding.textContent = '시간 끝!';
@@ -56,6 +58,7 @@ export default {
           pause();
           return;
         }
+        keep.save(left);
         if (now >= next) {
           next = now + gap();
           sound.beep(1320, 0, 0.25); sound.beep(1760, 0.15, 0.35);

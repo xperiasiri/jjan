@@ -1,4 +1,4 @@
-import { h, button, penaltyButton, sound, players, store } from '../core.js';
+import { h, button, penaltyButton, sound, players, store, keeper } from '../core.js';
 import { rand, balloonRange, numberIn } from '../logic.js';
 
 const UNIT = 0.5; // 이만큼(초) 누르면 바람 한 번. 한 차례에 적어도 한 번은 넣어야 넘어간다
@@ -9,6 +9,7 @@ export default {
   hint: '“한 번”, “두 번”, “세 번”. “다시”',
   mount(root) {
     let level = store.get('balloon-level', 'normal');
+    const keep = keeper('balloon');
     let scene = null, limit = 0, most = 1, total = 0, turn = 0, mine = 0, goal = 0, beat = 0, holding = false, busy = false, over = false, round = 0, alive = true;
     const info = h('p', { class: 'turn', role: 'status' }, '풍선을 가져오는 중…');
     const canvas = h('canvas', { class: 'barrel balloon', role: 'img', 'aria-label': '점점 커지는 풍선' });
@@ -27,7 +28,7 @@ export default {
     }
     function reset() {
       if (!scene) return;
-      round++;
+      round++; keep.clear();
       const [min, max] = balloonRange(players(), level);
       limit = rand(min, max); most = max;
       total = turn = mine = goal = 0; holding = busy = over = false;
@@ -54,6 +55,7 @@ export default {
       if (total >= limit) { holding = false; scene.hold(false); burst(round); return share; }
       if (beat <= 0) {
         beat = 0.22;
+        keep.save({ level, limit, most, total, turn, mine });
         sound.puff(0.3); sound.slide(170 + share * 420, 200 + share * 470, 0.24);
         navigator.vibrate?.(20);
       }
@@ -66,7 +68,9 @@ export default {
       const now = round;
       holding = false;
       scene.hold(false);
-      if (mine < UNIT) return draw();
+      const enough = mine >= UNIT;
+      keep.save({ level, limit, most, total, turn: enough ? (turn + 1) % players() : turn, mine: enough ? 0 : mine });
+      if (!enough) return draw();
       busy = true;
       draw();
       if (Math.random() < 0.12 + total / most * 0.3) {
@@ -83,7 +87,7 @@ export default {
       draw();
     }
     async function burst(now) {
-      over = true;
+      over = true; keep.clear();
       blow.hidden = true;
       info.replaceChildren(h('span', { class: 'result-line red-text' }, `펑! ${turn + 1}번 당첨!`));
       sound.puff(0.5); sound.clap(); sound.clap(0.03); sound.beep(140, 0, 0.35, 'square');
@@ -109,7 +113,14 @@ export default {
     import('../balloon3d.js').then(({ createBalloon }) => {
       if (!alive) return;
       scene = createBalloon(canvas, air);
+      const old = keep.load();
+      if (old) level = old.level;
       reset();
+      if (!old) return;
+      ({ limit, most, total, turn, mine } = old);
+      scene.fill(Math.min(1, total / most));
+      draw();
+      keep.save(old);
     }).catch((e) => {
       console.error(e);
       canvas.hidden = true;

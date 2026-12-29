@@ -1,8 +1,6 @@
-import { h, art, button, penaltyButton, sound, players, store } from '../core.js';
+import { h, art, button, penaltyButton, sound, players, store, keeper } from '../core.js';
 import { rand, pick } from '../logic.js';
 import { TOPICS } from '../topics.js';
-
-const KEEP = 3 * 60 * 60 * 1000; // 이보다 오래된 게임은 이어 하지 않는다
 
 export default {
   id: 'liar', name: '라이어 게임', desc: '라이어 / 바보 라이어', color: '#ff6b6b',
@@ -10,14 +8,14 @@ export default {
   mount(root) {
     let mode = store.get('liar-mode', 'normal');
     let state = {}, hiddenAt = 0;
+    const keep = keeper('liar');
     const show = (screen, ...nodes) => { state.screen = screen; root.replaceChildren(...nodes.filter(Boolean)); window.scrollTo(0, 0); };
     // 실수로 나가도 이어지게 저장한다. 정답을 공개했거나 새로 시작하면 지운다
-    const save = () => store.set('liar-game', { mode, state, count: players(), at: Date.now() });
-    const forget = () => store.set('liar-game', null);
+    const save = () => keep.save({ mode, state });
 
     function setMode(m) { mode = m; store.set('liar-mode', m); setup(); }
     function setup() {
-      forget(); state = {};
+      keep.clear(); state = {};
       const option = (m, title, sub) => h('button', { class: 'btn choice' + (mode === m ? ' on' : ''), 'aria-pressed': String(mode === m), onclick: () => setMode(m) }, title, h('small', {}, sub));
       show('setup',
         h('h1', {}, '라이어 게임'), art('liar', 170),
@@ -65,7 +63,7 @@ export default {
         h('div', {}, '제시어: ', h('b', { class: 'accent' }, state.word)),
         mode === 'fool' && h('div', { class: 'muted' }, '바보 라이어의 제시어: ' + state.fake));
       const penalty = penaltyButton(true);
-      state.answer = () => { forget(); answer.hidden = penalty.hidden = false; sound.beep(880, 0, 0.3); };
+      state.answer = () => { keep.clear(); answer.hidden = penalty.hidden = false; sound.beep(880, 0, 0.3); };
       show('talk',
         h('h1', { class: 'center push' }, '모두 확인 완료!'),
         h('p', { class: 'muted center' }, '1번부터 돌아가며 한 마디씩 설명하고 라이어를 지목하세요.'),
@@ -81,8 +79,8 @@ export default {
       ({ topic: topicCard, talk }[state.screen] || cover)();
       if (state.screen !== 'talk') root.append(button('이 게임 그만두고 새로 시작', setup, 'dark'));
     }
-    const old = store.get('liar-game', null);
-    if (old && old.count === players() && Date.now() - old.at < KEEP) resume(old); else setup();
+    const old = keep.load();
+    if (old) resume(old); else setup();
     return {
       command({ has }) {
         const s = state.screen;

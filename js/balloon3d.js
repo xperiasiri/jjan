@@ -111,6 +111,8 @@ export function createBalloon(canvas, onAir) {
       plunger.position.y = FLOOR + 1.1;
       wake();
     },
+    /** 하던 판의 크기로 바로 맞춘다 */
+    fill(level) { size = START + (1.55 - START) * level; mood(level); shape(); wake(); },
     /** 바람을 넣기 시작하거나 멈춘다 */
     hold(on) { blowing = on; if (on) wake(); else { shape(); wake(); } },
     /** 터질 듯 부들부들 */

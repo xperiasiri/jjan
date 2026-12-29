@@ -335,6 +335,19 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
 
 export const players = () => store.get('players', 5);
 
+/**
+ * 하던 판을 저장해 두어, 나갔다 오거나 앱을 껐다 켜도 이어지게 한다. 끝난 판은 게임이 clear 로 지운다.
+ * 인원이 바뀌었거나 minutes 보다 오래된 판은 없는 것으로 친다
+ */
+export const keeper = (id, minutes = 180) => ({
+  save: (data) => store.set('keep-' + id, { data, count: players(), at: Date.now() }),
+  clear: () => store.set('keep-' + id, null),
+  load() {
+    const kept = store.get('keep-' + id, null);
+    return kept && kept.count === players() && Date.now() - kept.at < minutes * 60000 ? kept.data : null;
+  }
+});
+
 /** 숫자를 ▼▲ 로 바꾸는 막대 */
 export function stepper({ value, min, max, unit = '', label, onchange }) {
   const shown = h('div', { class: 'big-label', role: 'status' }, value + unit);

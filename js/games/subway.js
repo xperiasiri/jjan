@@ -1,4 +1,4 @@
-import { h, art, button, penaltyButton, sound, players, store } from '../core.js';
+import { h, art, button, penaltyButton, sound, players, store, keeper } from '../core.js';
 import { pick, findStation, CATEGORIES, isChecked, toggleCategory, linesIn, textOn } from '../logic.js';
 import { LINES } from '../lines.js';
 
@@ -7,6 +7,7 @@ export default {
   hint: '“부산”처럼 말해 체크, “시작”, 역 이름, “다른 호선”',
   mount(root) {
     let groups = store.get('subway-groups', ['서울']);
+    const keep = keeper('subway');
     let line = null, turn = 1, used = [], wrong = null, judgeEl = null;
 
     function toggle(category) {
@@ -15,7 +16,7 @@ export default {
       setup();
     }
     function setup() {
-      line = null;
+      line = null; keep.clear();
       const boxes = CATEGORIES.map((c) => h('label', { class: 'check' },
         h('input', { type: 'checkbox', checked: isChecked(groups, c), onchange: () => toggle(c) }),
         h('span', {}, c.name)));
@@ -32,6 +33,7 @@ export default {
       play('1번부터 시작!');
     }
     function play(message) {
+      keep.save({ name: line.name, group: line.group, turn, used });
       judgeEl = h('div', { class: 'judge' + (message.startsWith('삐') ? ' bad' : ''), role: 'status' }, message);
       const input = h('input', { class: 'text', 'aria-label': '역 이름 직접 입력', placeholder: '역 이름 직접 입력' });
       const submit = (e) => { e.preventDefault(); sound.unlock(); if (input.value.trim()) judge([input.value]); };
@@ -61,7 +63,9 @@ export default {
       sound.buzz();
       play('삐~! ' + (found ? `${found} · 이미 나온 역` : `${said} · 이 호선에 없는 역`));
     }
-    setup();
+    const old = keep.load();
+    line = old && LINES.find((l) => l.name === old.name && l.group === old.group);
+    if (line) { ({ turn, used } = old); play('이어서 해요!'); } else setup();
     return {
       isAnswer: (list) => { const found = line && findStation(line.list, list); return !!found && !used.includes(found); },
       command({ has, list, text, said }) {

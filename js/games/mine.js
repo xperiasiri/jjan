@@ -1,4 +1,4 @@
-import { h, art, button, penaltyButton, stepper, sound, players, store } from '../core.js';
+import { h, art, button, penaltyButton, stepper, sound, players, store, keeper } from '../core.js';
 import { shuffle, mineWords, mineTokens } from '../logic.js';
 
 const COLORS = ['#ff6b6b', '#6fd6ff', '#d4ff3f', '#c6a6ff', '#ffc94d', '#7ee0a1', '#ff9ad5', '#ff9a5c', '#8fb4ff', '#f2f0ff', '#5fe0d0', '#e0b98a'];
@@ -8,13 +8,17 @@ export default {
   hint: '“전진”, “통과”라고 말하세요',
   mount(root) {
     let each = store.get('mine-each', 3), mines = store.get('mine-count', 1);
+    const keep = keeper('mine');
+    let walked = []; // 타일마다 밟은 사람
     let stage = 'setup', left = [], turn = 0, moved = 0, at = 0, bad = new Set(), found = 0, hits = [], queue = [], timers = [], ui = {};
     const halt = () => { timers.forEach(clearTimeout); timers = []; };
     const later = (f, ms) => timers.push(setTimeout(f, ms));
+    /** moveOn: 돌아왔을 때 다음 사람부터 */
+    const save = (moveOn) => keep.save({ each, mines, left, turn, moved, at, bad: [...bad], found, hits, walked, moveOn });
     const others = () => left.some((n, i) => n && i !== turn);
 
     function setup() {
-      halt(); stage = 'setup';
+      halt(); stage = 'setup'; keep.clear();
       const size = h('p', { class: 'muted center' });
       const count = () => { size.textContent = `${players()}명 × ${each}칸 = 타일 ${players() * each}개, 당첨은 ${mines}번 나와요`; };
       count();
@@ -24,13 +28,18 @@ export default {
         stepper({ value: each, min: 2, max: 5, unit: '칸', label: '밟을 칸', onchange: (n) => { each = n; store.set('mine-each', n); count(); } }),
         h('p', { class: 'muted center' }, '지뢰 수'),
         stepper({ value: mines, min: 1, max: 5, unit: '개', label: '지뢰', onchange: (n) => { mines = n; store.set('mine-count', n); count(); } }),
-        size, button('시작하기', begin, 'green'));
+        size, button('시작하기', () => begin(), 'green'));
     }
-    function begin() {
+    function begin(old) {
       halt(); sound.unlock();
+      if (old) ({ each, mines } = old);
       const total = players() * each;
-      left = Array(players()).fill(each); turn = moved = at = found = 0; hits = []; queue = [];
-      bad = new Set(shuffle(Array.from({ length: total }, (_, i) => i)).slice(0, mines));
+      queue = [];
+      if (old) { ({ left, turn, moved, at, found, hits, walked } = old); bad = new Set(old.bad); }
+      else {
+        left = Array(players()).fill(each); turn = moved = at = found = 0; hits = []; walked = [];
+        bad = new Set(shuffle(Array.from({ length: total }, (_, i) => i)).slice(0, mines));
+      }
       const tiles = Array.from({ length: total }, (_, i) => h('div', { class: 'tile' }, h('span', {}, String(i + 1))));
       ui = {
         tiles, turn: h('p', { class: 'turn', role: 'status' }), people: h('div', { class: 'mine-people' }),
@@ -39,10 +48,16 @@ export default {
       };
       ui.moves = h('div', { class: 'row' }, ui.go, ui.pass);
       root.replaceChildren(h('h1', {}, '지뢰 밟기'), ui.turn, h('div', { class: 'tiles' + (total > 30 ? ' many' : ''), style: `--n:${total > 42 ? 8 : total > 30 ? 7 : total > 20 ? 6 : 5}` }, tiles), ui.people, ui.moves, ui.end);
+      walked.forEach((who, i) => {
+        tiles[i].style.setProperty('--c', COLORS[who]);
+        tiles[i].classList.add(bad.has(i) ? 'mine' : 'safe');
+        tiles[i].firstChild.textContent = bad.has(i) ? '' : `${who + 1}번`;
+      });
       stage = 'play';
-      draw();
+      if (old?.moveOn) hand(); else draw();
     }
     function draw() {
+      if (stage === 'play') save();
       ui.turn.replaceChildren('지금 차례: ', h('b', {}, `${turn + 1}번`), moved ? ' · 더 갈까, 통과할까?' : ' · “전진”부터!');
       ui.people.replaceChildren(...left.map((n, i) => h('span', { class: (i === turn ? 'on ' : '') + (n ? '' : 'done'), style: `--c:${COLORS[i]}` }, `${i + 1}번 `, !n ? '클리어' : left.length > 7 ? `${n}칸` : '●'.repeat(each - n) + '○'.repeat(n))));
       ui.tiles.forEach((t, i) => t.classList.toggle('next', i === at));
@@ -70,7 +85,7 @@ export default {
       later(() => {
         tile.classList.remove('shake', 'next');
         tile.style.setProperty('--c', COLORS[turn]);
-        at++;
+        at++; walked.push(turn);
         if (mine) return boom(tile);
         tile.classList.add('safe');
         tile.firstChild.textContent = `${turn + 1}번`;
@@ -84,6 +99,7 @@ export default {
     /** 내 칸을 다 밟았다 */
     function clear() {
       stage = 'clear'; queue = [];
+      save(true);
       draw();
       ui.turn.replaceChildren(h('b', {}, `${turn + 1}번 올 클리어!`));
       sound.beep(880, 0.05, 0.1, 'triangle'); sound.beep(1320, 0.15, 0.2, 'triangle');
@@ -111,6 +127,7 @@ export default {
       ui.turn.replaceChildren(h('span', { class: 'result-line red-text' }, `펑! ${turn + 1}번 당첨!`));
       ui.moves.hidden = true;
       const rest = mines - found;
+      if (rest) save(true); else keep.clear();
       if (rest) {
         ui.end.replaceChildren(h('p', { class: 'muted center' }, `남은 지뢰 ${rest}개`), penaltyButton(), button('이어서 하기', () => {
           ui.moves.hidden = false;
@@ -120,10 +137,11 @@ export default {
         }, 'green'), button('처음부터 다시', setup, 'dark'));
       } else {
         ui.tiles.slice(at).forEach((t) => t.classList.add('free'));
-        ui.end.replaceChildren(mines > 1 ? h('p', { class: 'muted center' }, `지뢰를 밟은 사람: ${hits.map((n) => n + '번').join(', ')}`) : '', penaltyButton(), button('한 판 더', begin, 'green'), button('설정 바꾸기', setup, 'dark'));
+        ui.end.replaceChildren(mines > 1 ? h('p', { class: 'muted center' }, `지뢰를 밟은 사람: ${hits.map((n) => n + '번').join(', ')}`) : '', penaltyButton(), button('한 판 더', () => begin(), 'green'), button('설정 바꾸기', setup, 'dark'));
       }
     }
-    setup();
+    const old = keep.load();
+    if (old) begin(old); else setup();
     return {
       isAnswer: (list) => ['play', 'step', 'clear'].includes(stage) && mineWords(list).length > 0,
       /** 같은 말을 연달아 하는 게임이라 낱말 수로 센다 */

@@ -1,4 +1,4 @@
-import { h, art, button, penaltyButton, sound, players } from '../core.js';
+import { h, art, button, penaltyButton, sound, players, keeper } from '../core.js';
 import { rand } from '../logic.js';
 
 // 직접 녹음한 구호는 이 휴대폰 안(IndexedDB)에만 저장한다
@@ -20,6 +20,7 @@ export default {
   id: 'apt', name: '아파트 게임', desc: '박자 후 층수 공개', color: '#ffc94d',
   hint: '“시작”',
   mount(root) {
+    const keep = keeper('apt', 10);
     let timers = [], hushBeat = null, chant = null, player = null, recorder = null, stream = null, alive = true;
     const floor = h('div', { class: 'floor' }, '준비');
     const range = h('p', { class: 'muted center' });
@@ -44,9 +45,13 @@ export default {
     /** 층수만 알려 준다. 세는 건 사람들이 직접 한다 */
     function reveal() {
       const f = rand(1, players() * 2);
+      keep.save(f);
       sound.beep(880, 0, 0.25);
       sound.say(`${f}층!`);
       navigator.vibrate?.(200);
+      result(f);
+    }
+    function result(f) {
       floor.textContent = f + '층!';
       floor.classList.add('result');
       status.textContent = '손을 쌓으면서 같이 세세요!';
@@ -58,7 +63,7 @@ export default {
     }
     function start() {
       if (recorder) return;
-      stop();
+      stop(); keep.clear();
       penalty.hidden = true;
       sound.unlock();
       if (chant) {
@@ -107,6 +112,8 @@ export default {
     recordings('readonly', (s) => s.get('apt')).then((blob) => { chant = blob || null; refresh(); }).catch(() => {});
     root.append(h('h1', {}, '아파트 게임'), art('apt', 150), range, floor,
       penalty, button('아파트~ 시작!', start, 'yellow'), record, remove, status);
+    const old = keep.load();
+    if (old) result(old);
     return {
       command({ has }) { if (has('시작')) start(); },
       unmount() { alive = false; finish(); stop(); }

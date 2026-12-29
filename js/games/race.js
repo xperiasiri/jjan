@@ -1,4 +1,4 @@
-import { h, button, penaltyButton, sound, players, store } from '../core.js';
+import { h, button, penaltyButton, sound, players, store, keeper } from '../core.js';
 import { rand, runRace } from '../logic.js';
 
 // 순서는 img/cups.jpg, img/cupssad.jpg 의 칸 순서(가로 4 × 세로 3)와 같다
@@ -16,7 +16,8 @@ export default {
   mount(root) {
     let rule = store.get('race-rule', 'last');
     let frame = 0, timers = [], running = false, hushMusic = () => {};
-    const picked = new Set();
+    const keep = keeper('race');
+    const old = keep.load(), picked = new Set(old?.picked);
     const count = players();
     const stop = () => { cancelAnimationFrame(frame); timers.forEach(clearTimeout); timers = []; running = false; hushMusic(); hushMusic = () => {}; };
 
@@ -29,7 +30,7 @@ export default {
       const left = h('p', { class: 'center', role: 'status' });
       const cards = CUPS.slice(0, count).map((name, i) => h('button', {
         class: 'cup-card', type: 'button',
-        onclick: () => { if (!picked.delete(i)) picked.add(i); draw(); }
+        onclick: () => { if (!picked.delete(i)) picked.add(i); keep.save({ picked: [...picked] }); draw(); }
       }, cup(i), h('b', {}, name)));
       const draw = () => {
         cards.forEach((card, i) => {
@@ -48,13 +49,14 @@ export default {
         button('출발!', start, 'lime tall'));
     }
 
-    const again = () => { picked.clear(); setup(); };
+    const again = () => { picked.clear(); keep.clear(); setup(); };
 
     function start() {
       if (running) return;
       stop(); running = true;
       sound.unlock();
       const { track, events, times } = runRace(count);
+      keep.save({ picked: [...picked], times }); // 달리는 중에 나갔다 오면 결과부터 보여 준다
       const total = rand(15, 20) * 1000;
       const lastTime = Math.max(...times);
       const call = h('div', { class: 'judge', role: 'status' }, '준비…');
@@ -103,7 +105,7 @@ export default {
     }
 
     function finish(times) {
-      stop();
+      stop(); keep.clear();
       const order = times.map((_, i) => i).sort((a, b) => times[a] - times[b]);
       const first = order[0], last = order[order.length - 1];
       sound.buzz();
@@ -118,7 +120,7 @@ export default {
     }
 
     new Image().src = 'img/cupssad.jpg';
-    setup();
+    if (old?.times) finish(old.times); else setup();
     return {
       command({ has }) {
         if (running) return;

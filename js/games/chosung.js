@@ -1,4 +1,4 @@
-import { h, art, button, penaltyButton, stepper, sound, players, store } from '../core.js';
+import { h, art, button, penaltyButton, stepper, sound, players, store, keeper } from '../core.js';
 import { pick, initials, hearInitials, numberIn } from '../logic.js';
 import { TWO, THREE } from '../initials.js';
 
@@ -11,6 +11,7 @@ export default {
   hint: '초성에 맞는 단어를 말하세요. “없는 단어”, “다른 초성”',
   mount(root, voice) {
     let size = store.get('chosung-size', '2'), seconds = store.get('chosung-time', 10);
+    const keep = keeper('chosung');
     // stage: setup(고르기) → play(하는 중) → over(당첨)
     let stage = 'setup', turn = 0, words = [], letters = '', used = [], last = null, recent = [];
     let timer = null, deadline = 0, ticked = 0, ui = {};
@@ -21,7 +22,7 @@ export default {
     const setTime = (n) => { seconds = Math.min(MAX, Math.max(MIN, n)); store.set('chosung-time', seconds); };
 
     function setup() {
-      halt(); stage = 'setup';
+      halt(); stage = 'setup'; keep.clear();
       const choose = (list, now, set) => h('div', { class: 'row' }, list.map(([value, label]) => h('button', {
         class: 'btn choice' + (value === now ? ' on' : ''), type: 'button', 'aria-pressed': String(value === now), onclick: () => { set(value); setup(); }
       }, label)));
@@ -40,7 +41,21 @@ export default {
       words = pick(pool.filter((w) => !recent.includes(w)));
       recent = [...recent, words].slice(-12);
       letters = initials(words[0]);
-      used = []; last = null; stage = 'play';
+      used = []; last = null;
+      board();
+      sound.beep(660, 0, 0.12, 'triangle'); sound.beep(990, 0.12, 0.25, 'triangle');
+      begin(`${turn + 1}번부터 시작!`, 1500);
+    }
+    /** 나갔다 왔을 때. 누르기 전에는 시간이 흐르지 않는다 */
+    function resume(old) {
+      ({ turn, words, used, last, recent } = old);
+      letters = initials(words[0]); stage = 'rest';
+      root.replaceChildren(h('h1', {}, '초성게임'), art('chosung', 140),
+        h('p', { class: 'turn' }, '하던 게임이 있어요. ', h('b', {}, `${turn + 1}번`), ' 차례!'),
+        button('이어서 하기', proceed, 'green tall'), button('새로 시작', setup, 'dark'));
+    }
+    function proceed() { sound.unlock(); board(); begin('이어서 해요!', 1500); }
+    function board() {
       ui = {
         turn: h('p', { class: 'turn' }), bar: h('i'), judge: h('div', { class: 'judge', role: 'status' }),
         used: h('p', { class: 'muted used' }), actions: h('div', { class: 'panel' })
@@ -48,13 +63,12 @@ export default {
       root.replaceChildren(
         h('div', { class: 'cho', 'aria-label': [...letters].join(' ') }, [...letters].map((c, i) => h('b', { style: `background:${TILES[i]}` }, c))),
         ui.turn, h('div', { class: 'time' }, ui.bar), ui.judge, ui.actions, ui.used);
-      sound.beep(660, 0, 0.12, 'triangle'); sound.beep(990, 0.12, 0.25, 'triangle');
-      begin(`${turn + 1}번부터 시작!`, 1500);
     }
 
     /** 지금 차례의 시간을 새로 잰다. ready 는 초성을 읽을 여유 시간 */
     function begin(message, ready = 0) {
       halt(); stage = 'play';
+      keep.save({ turn, words, used, last, recent });
       ui.turn.replaceChildren('지금 차례: ', h('b', {}, `${turn + 1}번`));
       ui.judge.className = 'judge';
       ui.judge.textContent = message;
@@ -97,7 +111,7 @@ export default {
 
     /** undo: 잘못 알아들었을 때 이어서 할 수 있게 하는 함수 */
     function lose(who, why, undo) {
-      halt(); stage = 'over';
+      halt(); stage = 'over'; keep.clear();
       turn = who; last = null;
       sound.buzz();
       ui.turn.replaceChildren(why);
@@ -114,7 +128,8 @@ export default {
       ].filter(Boolean));
     }
 
-    setup();
+    const old = keep.load();
+    if (old) resume(old); else setup();
     return {
       isAnswer: (list) => stage === 'play' && hearInitials(list, letters, used)?.result === 'ok',
       command({ has, list }) {
@@ -127,6 +142,7 @@ export default {
           if (has('시작')) { turn = 0; draw(); }
           return;
         }
+        if (stage === 'rest') { if (has('이어')) proceed(); else if (has('새로')) setup(); return; }
         if (has('다른초성')) return draw();
         if (stage === 'over') { if (has('한판', '다시', '시작')) draw(); return; }
         if (has('없는단어')) return deny();

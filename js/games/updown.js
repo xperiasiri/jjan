@@ -1,10 +1,11 @@
-import { h, art, button, penaltyButton, sound, players } from '../core.js';
+import { h, art, button, penaltyButton, sound, players, keeper } from '../core.js';
 import { rand, numberIn } from '../logic.js';
 
 export default {
   id: 'updown', name: '업다운', desc: '숨은 숫자 맞히기', color: '#ffd1e8',
   hint: '숫자만 말하세요. 예: “오십칠”. “다시”',
   mount(root) {
+    const keep = keeper('updown');
     let target, low, high, turn, typed = '';
     const info = h('p', { class: 'turn' });
     const result = h('div', { class: 'huge pink', role: 'status' });
@@ -17,6 +18,7 @@ export default {
     function reset() {
       target = rand(1, 100); low = 1; high = 100; turn = 1; typed = '';
       result.textContent = '1~100';
+      keep.clear();
       penalty.hidden = true;
       update();
     }
@@ -28,7 +30,7 @@ export default {
         return;
       }
       if (n === target) {
-        target = 0;
+        target = 0; keep.clear();
         sound.beep(1320, 0, 0.5); sound.say(turn + '번 당첨');
         result.textContent = turn + '번 당첨!';
         penalty.hidden = false;
@@ -40,6 +42,7 @@ export default {
       result.textContent = `${n} ${up ? 'UP ▲' : 'DOWN ▼'}`;
       if (up) low = n + 1; else high = n - 1;
       turn = turn % players() + 1;
+      keep.save({ target, low, high, turn });
       update();
     }
     function press(key) {
@@ -55,7 +58,8 @@ export default {
       pad.hidden = !pad.hidden;
       toggle.textContent = pad.hidden ? '숫자 버튼으로 입력하기' : '숫자 버튼 닫기';
     }, 'dark');
-    reset();
+    const old = keep.load();
+    if (old) { ({ target, low, high, turn } = old); result.textContent = `${low}~${high}`; update(); } else reset();
     root.append(h('h1', {}, '업다운'), art('updown', 140), info, result, penalty,
       h('p', { class: 'muted center' }, '음성을 켜고 숫자를 말하세요.'), toggle, pad, button('새 숫자로 다시', reset, 'dark'));
     return {
