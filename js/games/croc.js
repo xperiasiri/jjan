@@ -77,7 +77,8 @@ export default {
       command({ has, list }) {
         if (has('다시', '한판')) return reset();
         const n = list.map(numberIn).find((x) => x !== null);
-        if (n !== undefined) press(n);
+        if (n === undefined) return false;
+        press(n);
       }
     };
   }

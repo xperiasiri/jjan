@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, judgeColor, nearColor, shuffle } from '../js/logic.js';
+import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { TWO, THREE } from '../js/initials.js';
 
@@ -214,4 +214,29 @@ test('앞사람 말이 고쳐진 뒤에 이어진 말도 새 말로 듣는다', 
   assert.deepEqual(freshSpeech(['빨간색 파랑'], '빨강', true, 2500), ['파랑']);
   assert.equal(freshSpeech(['빨간색'], '빨강', true, 300), null);
   assert.deepEqual(freshSpeech(['57 30'], '오십칠', true, 2000), ['30']);
+});
+
+test('지뢰 밟기: 비슷한 발음과 붙여 적힌 말', () => {
+  for (const said of ['선진', '천진', '전신', '정진', '전지', '건진', '청진', '전 진', '직진', '한 칸 더']) assert.deepEqual(mineWords([said]), ['go'], said);
+  for (const said of ['동과', '통화', '동화', '효과', '패스', '넘길게요']) assert.deepEqual(mineWords([said]), ['pass'], said);
+  assert.deepEqual(mineWords(['전진전진']), ['go', 'go']);
+  assert.deepEqual(mineWords(['선진천진통과']), ['go', 'go', 'pass']);
+  for (const said of ['잠깐만', '먼저 해', '천천히', '완전 진짜', '정말', '사진', '누구 차례야', '먼지']) assert.deepEqual(mineWords([said]), [], said);
+});
+test('지뢰 밟기: 연달아 한 같은 말', () => {
+  const f = (list, spent, same, elapsed) => freshSpeech(list, spent, same, elapsed, () => true, mineTokens);
+  assert.deepEqual(f(['전진전진'], '전진', true, 100), ['전진']);
+  assert.deepEqual(f(['전진 전진'], '선진', true, 100), ['전진']);
+  assert.equal(f(['전진'], '선진', true, 100), null);
+  assert.equal(f(['전진'], '전진', false, 100), null);
+  assert.deepEqual(f(['전진'], '전진', false, 800), ['전진']);
+  assert.deepEqual(f(['전진 통과'], '전진', false, 300), ['통과']);
+});
+test('초성게임: 숫자나 비슷한 소리로 적힌 말', () => {
+  assert.equal(hearInitials(['52'], 'ㅇㅇ').word, '오이');
+  assert.deepEqual(hearInitials(['카수'], 'ㄱㅅ'), { word: '카수', result: 'ok', near: true });
+  assert.equal(hearInitials(['음 가수 있잖아'], 'ㄱㅅ').word, '가수');
+  assert.equal(hearInitials(['나무'], 'ㄱㅅ').result, 'wrong');
+  assert.deepEqual(freshSpeech(['가수감사'], '가수', true, 500, (l) => l[0] === '감사'), ['감사']);
+  assert.equal(freshSpeech(['오십이십'], '오십', true, 500, () => true), null);
 });

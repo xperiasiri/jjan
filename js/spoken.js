@@ -101,8 +101,9 @@ export function spokenGame(root, voice, game) {
     },
     command({ list, said, has }) {
       if (stage === 'over' && has('이어서', '이어하기')) return pass('', true);
-      if (!open()) return;
+      if (!open()) return false;
       const result = quiz.judge(list);
+      if (!result) return false;
       if (result === 'pass') pass(said); else if (result) lose(result, said);
     },
     unmount() { halt(); stage = 'gone'; }

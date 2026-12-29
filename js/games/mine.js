@@ -1,5 +1,5 @@
 import { h, art, button, penaltyButton, stepper, sound, players, store } from '../core.js';
-import { shuffle, mineWords } from '../logic.js';
+import { shuffle, mineWords, mineTokens } from '../logic.js';
 
 const COLORS = ['#ff6b6b', '#6fd6ff', '#d4ff3f', '#c6a6ff', '#ffc94d', '#7ee0a1', '#ff9ad5', '#ff9a5c', '#8fb4ff', '#f2f0ff', '#5fe0d0', '#e0b98a'];
 
@@ -51,7 +51,7 @@ export default {
     }
     /** 말이나 버튼으로 들어온 것을 차례대로 처리한다 */
     function say(words) {
-      if (stage !== 'play' && stage !== 'step') return;
+      if (!['play', 'step', 'clear'].includes(stage)) return;
       queue.push(...words);
       if (stage === 'play') next();
     }
@@ -90,11 +90,12 @@ export default {
       later(hand, 1100);
     }
     function hand() {
-      queue = []; moved = 0;
+      moved = 0;
       do turn = (turn + 1) % left.length; while (!left[turn]);
       stage = 'play';
       sound.beep(620, 0, 0.08, 'triangle');
       draw();
+      next(); // 앞사람이 끝내는 사이에 벌써 말한 것
     }
     function boom(tile) {
       stage = 'boom'; queue = [];
@@ -124,8 +125,14 @@ export default {
     }
     setup();
     return {
-      isAnswer: (list) => (stage === 'play' || stage === 'step') && mineWords(list).length > 0,
-      command({ list }) { say(mineWords(list)); },
+      isAnswer: (list) => ['play', 'step', 'clear'].includes(stage) && mineWords(list).length > 0,
+      /** 같은 말을 연달아 하는 게임이라 낱말 수로 센다 */
+      tokens: mineTokens,
+      command({ list }) {
+        const words = mineWords(list);
+        if (!words.length) return false;
+        say(words);
+      },
       unmount: halt
     };
   }

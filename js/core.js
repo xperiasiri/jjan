@@ -1,6 +1,6 @@
 // 소리, 음성인식, 저장, 화면 요소 도우미
 
-import { freshSpeech, pick } from './logic.js';
+import { freshSpeech } from './logic.js';
 
 /** h('button', {class:'btn', onclick}, '글자') */
 export function h(tag, props = {}, ...children) {
@@ -34,9 +34,6 @@ const GALLOP = [
   [B, 2], [B, 1], [B, 1], [B, 2], [B, 1], [B, 1], [E, 2], [F, 2], [G, 2], [E, 1], [G, 1],
   [HB, 5], [A, 1], [G, 1], [F, 1], [E, 2], [G, 2], [E, 2], [B, 1], [B, 1]
 ];
-
-/** 읽어 주는 목소리: [이름, 높이, 빠르기] */
-export const VOICES = { normal: ['기본', 1, 1.1], high: ['높고 발랄하게', 1.7, 1.2], low: ['굵고 낮게', 0.4, 0.95], fast: ['빠르게', 1.2, 1.7], slow: ['느릿느릿', 0.8, 0.65] };
 
 let ac;
 export const sound = {
@@ -148,11 +145,10 @@ export const sound = {
   koreanVoices() {
     return (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.replace('_', '-').startsWith('ko'));
   },
-  /** 휴대폰은 목소리를 골라도 하나로만 읽는 일이 많아서, 높낮이와 빠르기로 다르게 들리게 한다 */
-  say(text, style = store.get('voice-style', 'normal')) {
+  say(text) {
     if (!window.speechSynthesis) return;
-    const u = new SpeechSynthesisUtterance(text), [, pitch, rate] = VOICES[style === 'random' ? pick(Object.keys(VOICES)) : style] || VOICES.normal;
-    u.lang = 'ko-KR'; u.pitch = pitch; u.rate = rate;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ko-KR'; u.rate = 1.1;
     const voices = this.koreanVoices(), voice = voices.find((v) => /natural|neural|google/i.test(v.name)) || voices[0];
     if (voice) u.voice = voice;
     speechSynthesis.speak(u);
@@ -190,24 +186,33 @@ export const sound = {
  * onHearing(list): 말하는 도중에도 불린다
  * isAnswer(list): 이미 답이 다 된 말이면 true. 말이 끝났는지 오래 기다리지 않는다
  */
-export function createVoice(onResult, onState, onReady = () => {}, isAnswer = () => false, onHearing = () => {}) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null, wanted = false, ready = false, latest = '', timer = null, quick = 0;
-  let last = { text: '', at: 0 };
-  let pending = null, settle = null, at = -1, used = -1, raw = '', spent = '', spentAt = 0;
+/** 들은 말 기록. 휴대폰마다 말을 보내는 방식이 달라서, 안 될 때 설정에서 복사해 본다. 앱을 닫으면 사라진다 */
+export const voiceLog = [];
+const note = (text) => { voiceLog.push(`${(performance.now() / 1000).toFixed(2)} ${text}`); if (voiceLog.length > 250) voiceLog.shift(); };
 
-  function deliver(list, added) {
+/**
+ * onResult 가 false 를 돌려주면 "못 알아들은 말"이다. 그 말은 써 버리지 않고 두어, 뒤에 이어지거나 고쳐진 말까지 합쳐 다시 듣는다.
+ * tokens 는 같은 말을 연달아 하는 게임에서 말을 낱말로 나누는 함수를 돌려준다
+ */
+export function createVoice(onResult, onState, onReady = () => {}, isAnswer = () => false, onHearing = () => {}, tokens = () => null) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, wanted = false, ready = false, latest = '', timer = null, quick = 0, began = 0;
+  let last = '', told = '';
+  let pending = null, settle = null, at = -1, used = -1, raw = '', spent = '', spentAt = 0, sure = false, own = -1;
+
+  function spend(list, confident) {
     clearTimeout(settle);
     pending = null;
-    // 앱이 읽어 주는 소리와, 안드로이드의 중복 결과는 버린다
-    if (!list.length || window.speechSynthesis?.speaking) return;
-    if (!added && Date.now() - last.at < 1500 && list[0] === last.text) return;
-    last = { text: list[0], at: Date.now() };
-    onResult(list);
+    const before = [used, spent, spentAt, sure], text = raw;
+    used = at; spent = text; spentAt = Date.now(); sure = confident;
+    // 앱이 읽어 주는 소리와, 마이크가 다시 켜지자마자 또 온 같은 말은 버린다
+    if (window.speechSynthesis?.speaking || (text === last && Date.now() - began < 600)) return note('  버림: ' + list[0]);
+    last = text;
+    const understood = onResult(list) !== false;
+    note(`  ${understood ? '사용' : '모르는 말'}: ${list[0]}`);
+    if (!understood && spent === text) { [used, spent, spentAt, sure] = before; told = text; }
   }
-  // 앞말에 이어 붙어 온 말은 같은 말이어도 새로 한 말이다("전진 전진")
-  const spend = (list) => { const added = list[0] !== raw; used = at; spent = raw; spentAt = Date.now(); deliver(list, added); };
-  const flush = () => { if (pending) spend(pending); };
+  const flush = () => { if (pending) spend(pending, false); };
   function stop(message = '') {
     wanted = false;
     clearTimeout(timer); clearTimeout(settle);
@@ -218,26 +223,37 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
   }
   function run() {
     if (!wanted) return;
-    const began = Date.now();
-    at = used = -1; spent = latest = '';
+    began = Date.now();
+    at = used = own = -1; spent = latest = told = '';
     rec = new SR();
     rec.lang = 'ko-KR';
     rec.continuous = true;
     rec.interimResults = true;
     rec.maxAlternatives = 5;
-    rec.onstart = () => onReady(ready = true);
+    rec.onstart = () => { note('마이크 켜짐'); onReady(ready = true); };
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const heard = Array.from(e.results[i]).map((a) => a.transcript.trim()).filter(Boolean);
         if (!heard.length || i < used) continue;
+        const confident = e.results[i].isFinal && e.results[i][0].confidence > 0; // 안드로이드는 말하는 도중의 결과도 확신도 0 인 '확정'으로 보낸다
+        note(`[${i}${confident ? ' 확정' : ''}] ${heard.join(' / ')}`);
         if (i >= at) latest = heard[0];
-        const list = freshSpeech(heard, spent, i === used, Date.now() - spentAt);
+        if (i > at && pending) {
+          // 한 글자씩 새 칸으로 보내는 휴대폰도 있다. 낱말이 자란 것이면 앞 칸은 버리고, 아니면 앞 칸의 말을 먼저 쓴다
+          if (heard[0] !== raw && heard[0].startsWith(raw) && !/^\s/.test(heard[0].slice(raw.length))) { pending = null; clearTimeout(settle); if (own === at) own = i; }
+          else flush();
+        }
+        // 앞말보다 짧게 시작한 새 칸은 앞말을 다시 보낸 것이 아니라 처음부터 새 말이다
+        if (i !== used && heard[0].length < spent.length) own = i;
+        let elapsed = Date.now() - spentAt;
+        if (own === i) elapsed = Infinity;
+        else if (confident && !sure && elapsed < 2500) elapsed = 0; // 미리 쓴 말이 나중에 확정되어 한 번 더 온 것
+        const list = freshSpeech(heard, spent, i === used, elapsed, isAnswer, tokens());
         if (!list) continue; // 이미 써 버린 말
-        if (i > at) flush(); // 앞 칸에 아직 안 쓴 말이 있으면 먼저 쓴다
         at = i; raw = heard[0];
+        if (raw === told) continue; // 이미 물어봤는데 모르는 말
         onHearing(list);
-        // 안드로이드는 말하는 도중의 결과도 확신도 0 인 '확정'으로 보낸다
-        if (e.results[i].isFinal && e.results[i][0].confidence > 0) { spend(list); continue; }
+        if (confident) { spend(list, true); continue; }
         // 짧은 말은 확정 없이 끝나기도 해서, 말이 멈추면 마지막으로 들은 것을 쓴다
         pending = list;
         clearTimeout(settle);
@@ -265,8 +281,8 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
     get ready() { return ready; },
     /** 지금까지 들린 말은 모두 지나간 말로 친다. 다음 사람 차례가 시작될 때 부른다 */
     mark() {
-      clearTimeout(settle); pending = null;
-      if (at >= 0) { used = at; spent = raw = latest; spentAt = 0; } // 0: 앞사람과 같은 답도 새 말로 듣는다
+      clearTimeout(settle); pending = null; told = '';
+      if (at >= 0) { used = at; spent = raw = latest; spentAt = 0; sure = true; } // 0: 앞사람과 같은 답도 새 말로 듣는다
     },
     start() {
       if (!SR) return onState(false, '이 브라우저는 음성인식을 지원하지 않아요. Chrome에서 열어 주세요.');

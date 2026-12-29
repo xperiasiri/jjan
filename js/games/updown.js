@@ -62,7 +62,10 @@ export default {
       command({ has, list }) {
         if (has('다시', '새숫자')) return reset();
         const n = list.map(numberIn).find((x) => x !== null);
-        if (n !== undefined) guess(n);
+        if (n === undefined) return false;
+        const ok = n >= low && n <= high;
+        guess(n);
+        return ok;
       },
       isAnswer: (list) => { const n = numberIn(list[0]); return n >= low && n <= high; },
       unmount: () => sound.hush()

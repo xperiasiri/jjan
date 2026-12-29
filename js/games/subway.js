@@ -63,6 +63,7 @@ export default {
     }
     setup();
     return {
+      isAnswer: (list) => { const found = line && findStation(line.list, list); return !!found && !used.includes(found); },
       command({ has, list, text, said }) {
         if (!line) {
           if (has('시작', '뽑')) return draw();
@@ -72,7 +73,10 @@ export default {
         }
         if (has('다른호선', '다음호선', '호선뽑')) return draw();
         // 잡담을 오답으로 처리하지 않도록 짧은 말만 판정한다
+        const found = findStation(line.list, [...list, ...list.flatMap((t) => t.split(' ').slice(-1))]);
+        if (found && !used.includes(found)) return accept(found);
         if (text.length <= 12 && said.split(' ').length <= 2) judge(list);
+        return false;
       }
     };
   }

@@ -85,7 +85,8 @@ export default {
       command({ has, list }) {
         if (has('다시', '한판')) return reset();
         const n = list.map(numberIn).find((x) => x !== null);
-        if (n !== undefined) stab(n);
+        if (n === undefined) return false;
+        stab(n);
       },
       unmount() { alive = false; round++; scene?.dispose(); }
     };

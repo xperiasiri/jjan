@@ -85,13 +85,13 @@ export default {
       timer = setInterval(step, 50);
     }
 
-    function pass(word) {
+    function pass(word, near) {
       if (stage !== 'play') return;
       if (word) used = [...used, word];
       last = turn; turn = next(turn);
       sound.unlock();
       sound.beep(880, 0, 0.12); sound.beep(1320, 0.1, 0.18);
-      begin(word ? `좋아요! “${word}”` : '통과!');
+      begin(!word ? '통과!' : near ? `“${word}”? 비슷해서 통과!` : `좋아요! “${word}”`);
     }
     const deny = () => { if (last !== null) lose(last, '없는 단어!'); };
 
@@ -131,11 +131,14 @@ export default {
         if (stage === 'over') { if (has('한판', '다시', '시작')) draw(); return; }
         if (has('없는단어')) return deny();
         const heard = hearInitials(list, letters, used);
-        if (!heard) return;
-        const { word, result } = heard;
-        if (result === 'ok') return pass(word);
+        if (!heard) return false;
+        const { word, result, near } = heard;
+        if (result === 'ok') return pass(word, near);
+        // 잘못 알아들었을 수 있으니 끝내지 않는다. 시간은 그대로 흐른다
+        if (result === 'wrong') { ui.judge.textContent = `“${word}”? ${letters} 단어를 다시 말해 주세요`; return false; }
+        if (word === used[used.length - 1]) return; // 방금 통과한 말이 한 번 더 들린 것
         const who = turn, before = last;
-        lose(who, result === 'used' ? `“${word}” 이미 나왔어요!` : `“${word}” 초성은 ${initials(word)}!`, () => { turn = who; last = before; begin('다시 말해 주세요!'); });
+        lose(who, `“${word}” 이미 나왔어요!`, () => { turn = who; last = before; begin('다시 말해 주세요!'); });
       },
       unmount: halt
     };

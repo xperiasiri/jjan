@@ -1,4 +1,4 @@
-import { h, art, button, store, sound, createVoice, playerStepper, VOICES } from './core.js';
+import { h, art, button, store, sound, createVoice, playerStepper, voiceLog } from './core.js';
 import { headCount } from './logic.js';
 import liar from './games/liar.js';
 import apt from './games/apt.js';
@@ -46,7 +46,7 @@ const voice = createVoice(onSpeech, (on, message) => {
 }, (ready) => {
   micEl.textContent = ready ? '지금 말하세요' : '잠깐만요…';
   micEl.classList.toggle('ready', ready);
-}, (list) => !wheelOpen && !!current?.isAnswer?.(list), (list) => { if (!wheelOpen) current?.hearing?.(list); });
+}, (list) => !wheelOpen && !!current?.isAnswer?.(list), (list) => { if (!wheelOpen) current?.hearing?.(list); }, () => (wheelOpen ? null : current?.tokens));
 
 function ordered() {
   const saved = store.get('order', []);
@@ -152,7 +152,7 @@ function settings() {
   draw();
   const status = h('p', { class: 'muted', role: 'status' }, window.Notification?.permission === 'granted' ? '알림이 켜져 있어요.' : '');
   view.append(h('h1', {}, '설정'), h('h2', {}, '게임 순서'), list,
-    voicePicker(),
+    voiceReport(),
     h('h2', {}, '새 게임 알림'),
     h('p', { class: 'muted' }, '새 버전이 올라오면 앱 위쪽에 업데이트 버튼이 떠요. 앱을 닫아 둔 동안의 알림은 휴대폰 상황에 따라 늦거나 안 올 수 있어요.'),
     button('알림 켜기', async () => { status.textContent = await enableAlerts(); }, 'lime'),
@@ -160,12 +160,16 @@ function settings() {
     h('p', { class: 'muted' }, '버전 ' + (store.get('version', '') || '확인 중')));
 }
 
-function voicePicker() {
-  const select = h('select', { class: 'text', 'aria-label': '읽어 주는 목소리' }, Object.entries(VOICES).map(([id, [name]]) => h('option', { value: id }, name)), h('option', { value: 'random' }, '매번 다르게'));
-  select.value = store.get('voice-style', 'normal');
-  const listen = () => { sound.hush(); sound.say('아파트 게임, 칠 층!', select.value); };
-  select.onchange = () => { store.set('voice-style', select.value); listen(); };
-  return h('div', {}, h('h2', {}, '읽어 주는 목소리'), h('div', { class: 'row' }, select, button('듣기', listen, 'small')));
+/** 음성인식이 안 될 때 무엇이 들렸는지 복사한다 */
+function voiceReport() {
+  const guide = h('p', { class: 'muted', role: 'status' }, '게임에서 말을 못 알아들었다면 바로 여기로 와서 복사해 보내 주세요. 기록은 이 휴대폰에만 있고 앱을 닫으면 사라져요.');
+  const box = h('textarea', { class: 'text voice-log', readonly: true, hidden: true, 'aria-label': '음성 기록' });
+  const copy = async () => {
+    if (!voiceLog.length) { guide.textContent = '아직 들은 말이 없어요. 음성을 켜고 게임을 해 본 뒤에 오세요.'; return; }
+    box.value = voiceLog.join('\n'); box.hidden = false;
+    try { await navigator.clipboard.writeText(box.value); guide.textContent = '복사했어요. 채팅에 붙여 넣어 주세요.'; } catch { box.select(); guide.textContent = '아래 글을 길게 눌러 복사해 주세요.'; }
+  };
+  return h('div', {}, h('h2', {}, '음성인식이 잘 안 될 때'), guide, button('들은 말 기록 복사', copy, 'dark'), box);
 }
 
 // ---- 설치 ----
@@ -231,7 +235,7 @@ function onSpeech(list) {
     if (n) return headStepper.set(n);
     const game = GAMES.find((g) => has(plain(g.name), plain(g.name.replace(/ ?게임/, '')), ...(g.alias || [])));
     if (game) go(game.id);
-  } else current?.command?.({ list, said, text, has });
+  } else return current?.command?.({ list, said, text, has });
 }
 
 voiceButton.onclick = () => { sound.unlock(); if (voice.on) voice.stop(); else voice.start(); };

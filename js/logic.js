@@ -78,8 +78,17 @@ export function numberIn(text) {
  * 안드로이드는 이어서 한 말을 앞말에 붙여 "57 30" 처럼 보낸다. 이미 쓴 말(spent)을 떼고 새로 한 말만 남긴다.
  * 새로 한 말이 없으면 null. same: 이미 쓴 결과와 같은 칸인지, elapsed: 그 말을 쓴 뒤 지난 시간(ms)
  */
-export function freshSpeech(list, spent, same, elapsed) {
+export function freshSpeech(list, spent, same, elapsed, isAnswer = () => false, tokens = null) {
   if (!spent) return list;
+  if (tokens) {
+    // "전진" 처럼 같은 말을 연달아 하는 게임은 글자가 아니라 낱말 수로 센다. 붙여 적혀도("전진전진"), 앞말이 고쳐져도 된다
+    const old = tokens(spent), all = list.map(tokens), now = all.find((t) => t.length > old.length) || all[0];
+    const goesOn = now.length > old.length && old.every((t, i) => t === now[i]);
+    if (same) return now.length > old.length ? [now.slice(old.length).join(' ')] : null;
+    if (list[0] === spent) return elapsed < 700 ? null : list;
+    if (now.length === old.length && list[0].startsWith(spent) && elapsed !== Infinity) return null; // "전진 전" 처럼 뒷말이 들리는 중
+    return old.length && goesOn && elapsed !== Infinity ? [now.slice(old.length).join(' ')] : list;
+  }
   if (list[0] === spent) return same || elapsed < 1500 ? null : list;
   if (!list[0].startsWith(spent)) {
     if (!same) return list;
@@ -89,7 +98,9 @@ export function freshSpeech(list, spent, same, elapsed) {
   }
   const rest = list.filter((t) => t.startsWith(spent)).map((t) => t.slice(spent.length));
   // "오십" 이 "오십칠" 로 고쳐진 것은 새로 한 말이 아니다. 띄어 썼거나 "5730" 처럼 숫자가 두 자리 이상 붙었을 때만 새 말로 본다
-  const added = /^[\s,.]+\S/.test(rest[0]) || (/\d\d$/.test(spent) && /^\d\d/.test(rest[0]));
+  // "가수감사" 처럼 붙여 적혔어도 뒷말만으로 답이 되면 새 말이다. "오십칠" 이 되는 숫자는 뺀다
+  const joined = rest[0].length > 1 && !/^[\d\s일이삼사오육칠팔구십백]+$/.test(rest[0]) && !!isAnswer(rest);
+  const added = joined || /^[\s,.]+\S/.test(rest[0]) || (/\d\d$/.test(spent) && /^\d\d/.test(rest[0]));
   // 곧바로 한 글자만 붙은 것은 "오십 칠" 처럼 앞말이 마저 들린 것이다
   const tail = rest[0].trim().length < 2 && elapsed < 1000;
   if (!added || tail) return same || elapsed < 1500 ? null : list;
@@ -213,16 +224,23 @@ export function initials(word) {
  * 들은 말에서 초성에 맞는 단어를 찾는다. 음성인식 후보 중 하나라도 맞으면 맞은 것으로 본다.
  * 글자 수가 같은 한 단어인데 초성이 다르면 오답, 그 밖의 잡담은 null
  */
+const ALIKE = (c) => ['ㄱㅋㄲ', 'ㄷㅌㄸ', 'ㅂㅍㅃ', 'ㅈㅊㅉ', 'ㅅㅆ'].find((g) => g.includes(c)) || c;
 export function hearInitials(list, letters, used = []) {
   const n = letters.length;
+  const strip = (w) => w.replace(/(입니다|이에요|이요|이야|있잖아|할게|요)$/, '');
   const options = list.flatMap((said) => {
-    const clean = said.replace(/[^가-힣 ]/g, '').trim();
-    const parts = [clean.replace(/ /g, ''), ...clean.split(/ +/)];
-    return [...parts, ...parts.map((p) => p.replace(/(이요|이야|요|입니다)$/, ''))];
-  });
-  const fits = options.filter((w) => initials(w) === letters);
-  const word = fits.find((w) => !used.includes(w)) || fits[0];
+    // "오이" 가 "52" 로 적히기도 한다
+    const clean = said.replace(/\d/g, (d) => '영일이삼사오육칠팔구'[d]).replace(/[^가-힣 ]/g, '').trim();
+    const words = clean.split(/ +/), pairs = words.slice(1).map((w, i) => words[i] + w);
+    const parts = [clean.replace(/ /g, ''), ...words, ...pairs];
+    return [...parts, ...parts.map(strip)];
+  }).filter((w) => w.length === n);
+  const choose = (fits) => fits.find((w) => !used.includes(w)) || fits[0];
+  const word = choose(options.filter((w) => initials(w) === letters));
   if (word) return { word, result: used.includes(word) ? 'used' : 'ok' };
+  // "가수" 가 "카수" 로 적히는 일이 많다. 소리가 비슷한 초성이 하나만 다르면 맞게 말한 것으로 본다
+  const near = choose(options.filter((w) => { const c = initials(w); return c && [...c].every((x, i) => ALIKE(x) === ALIKE(letters[i])) && [...c].filter((x, i) => x !== letters[i]).length === 1; }));
+  if (near && !used.includes(near)) return { word: near, result: 'ok', near: true };
   const first = (list[0] || '').trim();
   return first.length === n && initials(first) ? { word: first, result: 'wrong' } : null;
 }
@@ -274,10 +292,30 @@ export function judgeQuiz(list, answers, truth, previous = '') {
 export const quizKey = (text) => bare(text.split(/\s+/).filter((w) => !FILLER.test(squeeze(w))).join(''));
 
 /** 지뢰 밟기: 말한 순서대로 전진은 'go', 통과는 'pass' */
+export function mineTokens(text) {
+  const out = [];
+  // 띄어 적힌 한 글자들은 붙인다("전 진")
+  const joined = text.replace(/[^가-힣a-z0-9 ]/gi, ' ').replace(/(^| )(\S) (?=\S( |$))/g, '$1$2');
+  for (const word of joined.split(/\s+/)) {
+    for (let i = 0, end = 0; i < word.length;) {
+      const exact = word.slice(i).match(/^(?:(한칸더?|가자|고고|직진)|(넘겨|넘길|넘기|패스|패쓰|페스))/);
+      if (exact) { out.push(exact[1] ? '전진' : '통과'); end = i += exact[0].length; continue; }
+      const two = word.slice(i, i + 2);
+      // 낱말 첫머리나 알아들은 말 바로 뒤에서만 비슷한 발음을 받는다
+      const near = i === end;
+      const kind = two === '전진' || (near && soundsLike(two, '전진', GO)) ? '전진' : two === '통과' || (near && soundsLike(two, '통과', PASS)) ? '통과' : '';
+      if (kind) { out.push(kind); end = i += 2; } else i++;
+    }
+  }
+  const single = text.replace(/\s/g, '');
+  return out.length || !/^(한칸더?|고고)/.test(single) ? out : ['전진'];
+}
+const GO = /^(청진|성진|전친|천지|선지|천신|정징|존진|진진|진전|쩐진|던진|점진)$/, PASS = /^(동화|통화|효과|초과|투과|퉁과|통가|동가|통파)$/;
+const soundsLike = (two, name, list) => two.length === 2 && !/^(먼지|번지|전기|전시|전집)$/.test(two) && (list.test(two) || distance(jamo(two), jamo(name)) <= 1);
 export function mineWords(list) {
   for (const text of list) {
-    const found = text.replace(/\s/g, '').match(/전진|직진|정진|천진|가자|고고|한칸더?|통과|동과|넘겨|넘길|넘기|패스/g);
-    if (found) return found.map((w) => (/^(통과|동과|넘|패스)/.test(w) ? 'pass' : 'go'));
+    const found = mineTokens(text);
+    if (found.length) return found.map((w) => (w === '통과' ? 'pass' : 'go'));
   }
   return [];
 }
