@@ -6,12 +6,20 @@ const ODDS = [[0, '똑같이'], [50, '50%'], [70, '70%'], [90, '90%']];
 const ORDERS = [['penalty', '벌칙 먼저'], ['who', '사람 먼저'], ['random', '랜덤']];
 const PENALTY_COLORS = ['#ffc94d', '#6fd6ff', '#ff8f8f', '#9be88b', '#d9b3ff', '#ffa766', '#7fe3cf', '#ff9fd6', '#e6ec6a', '#a9b8ff', '#d9b38c', '#c9d3dc'];
 
+const LENGTH = 30;
+/** 긴 벌칙도 잘리지 않고 칸 안에 다 보이도록 글자 폭과 크기를 정한다 */
+function fit(text, share) {
+  const arc = share * 2 * Math.PI, turned = share < 0.13;
+  const width = turned ? 66 : arc * 128 * 0.85, height = turned ? arc * 105 : 62;
+  return `;max-width:${Math.round(width)}px;font-size:${Math.min(13, Math.sqrt(width * height * 0.62 / text.length)).toFixed(1)}px`;
+}
+
 /** 칸 크기의 합이 곧 당첨 확률이다 */
-function paint(wheel, items, slots, radius, color, band = 0) {
+function paint(wheel, items, slots, radius, color, fitted = false) {
   let end = 0;
   const cuts = slots.map(({ share }) => { const from = end; end += share * 360; return { from, to: end, mid: (from + end) / 2 }; });
   wheel.style.background = `conic-gradient(${slots.map((s, i) => `#15132b ${cuts[i].from}deg ${cuts[i].from + 0.8}deg, ${color(s.item)} ${cuts[i].from + 0.8}deg ${cuts[i].to}deg`).join(',')})`;
-  wheel.replaceChildren(...slots.map(({ item, share }, i) => h('span', { style: `transform:translate(-50%,-50%) rotate(${cuts[i].mid}deg) translateY(-${radius}px)${share < 0.13 ? ' rotate(90deg)' : ''}${share < 0.03 ? ';font-size:9px' : ''}${band ? `;max-width:${share < 0.13 ? band : Math.round(share * 2 * Math.PI * radius * 0.85)}px` : ''}` }, share < 0.018 ? '' : items[item])));
+  wheel.replaceChildren(...slots.map(({ item, share }, i) => h('span', { style: `transform:translate(-50%,-50%) rotate(${cuts[i].mid}deg) translateY(-${radius}px)${share < 0.13 ? ' rotate(90deg)' : ''}${share < 0.03 ? ';font-size:9px' : ''}${fitted ? fit(items[item], share) : ''}` }, share < 0.018 ? '' : items[item])));
 }
 
 export default {
@@ -19,7 +27,7 @@ export default {
   hint: '“돌려”, “유지”, “변경” 다음에 새 벌칙 말하기',
   mount(root) {
     const who = seats(players());
-    const penalty = { title: '벌칙', max: 12, length: 12, items: store.get('penalties', ['원샷', '반샷', '노래 한 소절', '애교', '물 마시기']), key: 'penalties' };
+    const penalty = { title: '벌칙', max: 12, length: LENGTH, items: store.get('penalties', ['원샷', '반샷', '노래 한 소절', '애교', '물 마시기']), key: 'penalties' };
     let odds = store.get('wheel-odds', 70);
     let order = store.get('wheel-order', 'penalty');
     let result = null, mode = 'idle', timer = null, frame = 0, news = [];
@@ -35,7 +43,7 @@ export default {
     const panel = h('div', { class: 'panel' });
 
     function paintAll() {
-      paint(outerEl, penalty.items, wheels.penalty.slots(), 128, (i) => PENALTY_COLORS[i], 66);
+      paint(outerEl, penalty.items, wheels.penalty.slots(), 128, (i) => PENALTY_COLORS[i], true);
       paint(innerEl, who, wheels.who.slots(), 62, (i) => (i ? ['#2f6fb0', '#8a2f6b'][i % 2] : '#5b3fd1'));
     }
     function update(items) {
@@ -58,7 +66,9 @@ export default {
           h('button', { 'aria-label': list.title + ' 늘리기', onclick: count(1) }, '+')),
         ...list.items.map((value, i) => h('input', {
           class: 'text', 'aria-label': `${list.title} ${i + 1}`, value, maxlength: list.length,
-          onchange: (e) => update(list.items.map((x, j) => (j === i ? e.target.value.trim() || x : x)))
+          // 글자를 칠 때마다 저장한다. 다 지운 채로 두면 원래 벌칙으로 돌아간다
+          oninput: (e) => update(list.items.map((x, j) => (j === i ? e.target.value.trim() || value : x))),
+          onblur: (e) => { if (!e.target.value.trim()) e.target.value = value; }
         }))
       ];
     }
@@ -149,7 +159,7 @@ export default {
     function keep() { mode = 'idle'; render(); }
     function edit() { mode = 'edit'; render(); }
     function change(value) {
-      if (value.trim()) update(penalty.items.map((p, i) => (i === result.b ? value.trim().slice(0, 12) : p)));
+      if (value.trim()) update(penalty.items.map((p, i) => (i === result.b ? value.trim().slice(0, LENGTH) : p)));
       mode = 'idle'; render();
     }
     function render() {
@@ -161,7 +171,7 @@ export default {
           h('div', { class: 'row' }, button('유지', keep, 'dark'), button('변경', edit, 'red')));
       }
       if (mode === 'edit') {
-        const input = h('input', { class: 'text', 'aria-label': '새 벌칙', placeholder: '새 벌칙 입력' });
+        const input = h('input', { class: 'text', 'aria-label': '새 벌칙', maxlength: LENGTH, placeholder: '새 벌칙 입력' });
         return panel.replaceChildren(h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); change(input.value); } },
           input, h('button', { class: 'btn lime small', type: 'submit' }, '저장')));
       }

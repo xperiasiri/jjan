@@ -41,7 +41,7 @@ export default {
       const plain = squares(level);
       root.replaceChildren(h('h1', {}, '칸 내용 바꾸기'), h('p', { class: 'muted' }, '비워 두면 원래 칸이에요.'),
         ...plain.map((s, i) => editable(i) && h('label', { class: 'marble-edit' }, h('span', {}, s.name), h('input', {
-          class: 'text', maxlength: 10, value: custom[i] || '', placeholder: s.name, 'aria-label': s.name + ' 칸',
+          class: 'text', maxlength: 20, value: custom[i] || '', placeholder: s.name, 'aria-label': s.name + ' 칸',
           oninput: (e) => { const v = e.target.value.trim(); if (v) custom[i] = v; else delete custom[i]; store.set('marble-custom', custom); }
         }))).filter(Boolean),
         button('다 바꿨어요', setup, 'green'), button('모두 원래대로', () => { custom = {}; store.set('marble-custom', custom); edit(); }, 'dark'));
@@ -59,7 +59,7 @@ export default {
         cells: board.map((s, i) => {
           const [x, y] = cellAt(i);
           return h('button', { class: 'cell', type: 'button', 'data-i': i, disabled: true, style: `grid-area:${y + 1}/${x + 1};--c:${TINT[s.kind]}`, onclick: () => travelTo(i) },
-            h('i', { style: `background-position:${(s.icon % 4) * 100 / 3}% ${Math.floor(s.icon / 4) * 100 / 3}%` }), h('span', {}, s.name));
+            h('i', { style: `background-position:${(s.icon % 4) * 100 / 3}% ${Math.floor(s.icon / 4) * 100 / 3}%` }), h('span', { class: s.name.length > 10 ? 'long' : null }, s.name));
         }),
         pawns: game.people.map((_, i) => pawn(i)), panel: h('div', { class: 'panel marble-panel' })
       };

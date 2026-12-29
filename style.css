@@ -270,6 +270,7 @@ html { overflow-x: clip; }
 .cell i, .marble-icon { display: block; background: url('img/marbleicons.jpg') 0 0 / 400% 400%; mix-blend-mode: lighten; }
 .cell i { flex: 1; aspect-ratio: 1; min-height: 0; }
 .cell span { font-size: 10px; line-height: 1.15; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; text-align: center; }
+.cell span.long { font-size: 8px; }
 .cell:disabled { opacity: 1; }
 .cell.here { background: #4a4390; box-shadow: 0 0 0 2px #fff; }
 .cell:not(:disabled) { animation: nudge .6s ease-in-out infinite alternate; }
