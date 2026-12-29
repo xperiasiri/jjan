@@ -4,6 +4,7 @@ import liar from './games/liar.js';
 import apt from './games/apt.js';
 import timer from './games/timer.js';
 import wheel from './games/wheel.js';
+import { VERSION } from './version.js';
 import subway from './games/subway.js';
 import bomb from './games/bomb.js';
 import updown from './games/updown.js';
@@ -154,6 +155,7 @@ function settings() {
   }
   draw();
   const status = h('p', { class: 'muted', role: 'status' }, window.Notification?.permission === 'granted' ? '알림이 켜져 있어요.' : '');
+  const version = h('p', { class: 'muted', role: 'status' }, '지금 버전 ' + VERSION);
   view.append(h('h1', {}, '설정'), h('h2', {}, '게임 순서'), list,
     voicePicker(),
     voiceReport(),
@@ -161,7 +163,7 @@ function settings() {
     h('p', { class: 'muted' }, '새 버전이 올라오면 앱 위쪽에 업데이트 버튼이 떠요. 앱을 닫아 둔 동안의 알림은 휴대폰 상황에 따라 늦거나 안 올 수 있어요.'),
     button('알림 켜기', async () => { status.textContent = await enableAlerts(); }, 'lime'),
     status,
-    h('p', { class: 'muted' }, '버전 ' + (store.get('version', '') || '확인 중')));
+    h('h2', {}, '업데이트'), version, button('업데이트 확인', () => updateNow((text) => { version.textContent = text; }), 'dark'));
 }
 
 function voicePicker() {
@@ -257,37 +259,55 @@ function onSpeech(list) {
 voiceButton.onclick = () => { sound.unlock(); if (voice.on) voice.stop(); else voice.start(); };
 
 // ---- 업데이트 ----
-let registration = null;
-function showUpdate(worker) {
+let registration = null, applying = false;
+function showUpdate() {
   updateButton.hidden = false;
-  updateButton.onclick = () => { updateButton.disabled = true; worker.postMessage('skip-waiting'); };
+  updateButton.onclick = applyUpdate;
+}
+/** 받아 둔 새 버전으로 바꾼다. 바뀌면 controllerchange 에서 화면을 새로 연다 */
+function applyUpdate() {
+  updateButton.disabled = applying = true;
+  if (registration?.waiting) registration.waiting.postMessage('skip-waiting'); else location.reload();
 }
 function checkUpdate() { registration?.update().catch(() => {}); }
 
+/** 설정의 "업데이트 확인" 버튼. 새 버전이 있으면 다 받을 때까지 기다렸다가 바로 바꾼다 */
+async function updateNow(tell) {
+  try {
+    if (!registration) throw new Error('등록 전');
+    tell('확인하는 중…');
+    const { version } = await (await fetch('version.json', { cache: 'no-store' })).json();
+    if (version === VERSION) return tell('이미 최신 버전이에요.');
+    tell(`새 버전 ${version} 을 받는 중…`);
+    await registration.update();
+    const worker = registration.installing;
+    if (worker) await new Promise((done, fail) => { worker.addEventListener('statechange', () => { if (worker.state === 'installed') done(); else if (worker.state === 'redundant') fail(new Error('받기 실패')); }); });
+    if (!registration.waiting) return tell('새 버전이 아직 준비 중이에요. 1분쯤 뒤에 다시 눌러 주세요.');
+    applyUpdate();
+  } catch (e) {
+    console.error(e);
+    tell('새 버전을 받지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+  }
+}
+
 async function setupWorker() {
   if (!('serviceWorker' in navigator)) return;
-  const hadController = !!navigator.serviceWorker.controller;
+  let controlled = !!navigator.serviceWorker.controller; // 처음 설치할 때는 화면을 새로 열지 않는다
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (controlled || applying) location.reload();
+    controlled = true;
+  });
   registration = await navigator.serviceWorker.register('sw.js');
-  if (registration.waiting && hadController) showUpdate(registration.waiting);
+  // 지난번에 받아 두고 누르지 않은 새 버전은 앱을 열 때 바로 적용한다
+  if (registration.waiting && controlled) return applyUpdate();
   registration.addEventListener('updatefound', () => {
     const worker = registration.installing;
     worker.addEventListener('statechange', () => {
-      if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdate(worker);
+      if (worker.state === 'installed' && navigator.serviceWorker.controller && !applying) showUpdate();
     });
-  });
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloaded || !hadController) return;
-    reloaded = true;
-    location.reload();
   });
   setInterval(checkUpdate, 30 * 60 * 1000);
 }
-
-fetch('version.json', { cache: 'no-store' }).then((r) => r.json()).then((v) => {
-  // 업데이트를 적용하기 전에는 실행 중인 버전을 그대로 보여 준다
-  if (!navigator.serviceWorker?.controller || !store.get('version', '')) store.set('version', v.version);
-}).catch(() => {});
 
 keepAwake();
 route();

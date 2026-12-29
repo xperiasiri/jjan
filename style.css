@@ -42,6 +42,8 @@ button:disabled { opacity: .5; cursor: default; }
 .huge { font-family: 'Black Han Sans', sans-serif; font-size: 54px; text-align: center; word-break: keep-all; }
 .card { background: #2a274a; border-radius: 22px; padding: 18px; font-size: 20px; line-height: 1.7; }
 .card.fill { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; min-height: 300px; }
+.card.secret { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; min-height: min(240px, 34vh); }
+.card.secret .huge { line-height: 1.25; }
 .card.bad { background: #c4232f; }
 .row { display: flex; gap: 10px; }
 .row > * { flex: 1; min-width: 0; }
@@ -69,7 +71,7 @@ button:disabled { opacity: .5; cursor: default; }
 .choice { font-size: 17px; }
 .choice small { display: block; font-size: 12px; font-weight: 400; }
 .choice.on { background: #d4ff3f; color: #15132b; }
-.cover { flex: 1; min-height: 460px; background: #000; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; font-size: 18px; }
+.cover { flex: 1; min-height: min(380px, 52vh); background: #000; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; font-size: 18px; }
 .cover-no { font-family: 'Black Han Sans', sans-serif; font-size: 110px; color: #d4ff3f; }
 
 .floor { min-height: 160px; display: flex; align-items: center; justify-content: center; font-family: 'Black Han Sans', sans-serif; font-size: 68px; color: #ffc94d; }

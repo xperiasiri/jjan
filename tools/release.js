@@ -6,5 +6,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version || '')) throw new Error('버전은 1.2.3 형
 const root = path.join(__dirname, '..');
 const sw = path.join(root, 'sw.js');
 fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replace(/const VERSION = '[^']*';/, `const VERSION = '${version}';`));
+const own = path.join(root, 'js/version.js');
+fs.writeFileSync(own, fs.readFileSync(own, 'utf8').replace(/VERSION = '[^']*'/, `VERSION = '${version}'`));
 fs.writeFileSync(path.join(root, 'version.json'), JSON.stringify({ version, note }) + '\n');
 console.log(version + ' 준비 완료. 커밋하고 push 하면 휴대폰에 업데이트 버튼이 떠요.');
