@@ -9,12 +9,12 @@ export default {
   id: 'subway', name: '지하철 게임', desc: '호선이나 조건 뽑고 역 대기', color: '#7ee0a1',
   alias: ['조건지하철'],
   hint: '“시작”, 역 이름, “다른 호선”, “다른 조건”',
-  mount(root) {
+  mount(root, voice) {
     let groups = store.get('subway-groups', ['서울']);
     // mode: line(한 호선의 역) 또는 if(조건에 맞는 역)
     let mode = store.get('subway-mode', 'line'), areas = store.get('subway-areas', ['seoul']), level = store.get('subway-level', 'mix'), lastIf = '';
     const keep = keeper('subway');
-    let line = null, turn = 1, used = [], wrong = null, judgeEl = null;
+    let line = null, turn = 1, used = [], wrong = null, judgeEl = null, shownAt = 0;
 
     function toggle(category) {
       groups = toggleCategory(groups, category);
@@ -63,6 +63,7 @@ export default {
       play('1번부터 시작!');
     }
     function play(message) {
+      shownAt = Date.now();
       keep.save({ name: line.name, group: line.group, id: line.id, areas, turn, used });
       judgeEl = h('div', { class: 'judge' + (message.startsWith('삐') ? ' bad' : ''), role: 'status' }, message);
       const input = h('input', { class: 'text', 'aria-label': '역 이름 직접 입력', placeholder: '역 이름 직접 입력' });
@@ -73,6 +74,7 @@ export default {
         h('p', { class: 'turn' }, '지금 차례: ', h('b', {}, turn + '번')),
         judgeEl,
         h('form', { class: 'row', onsubmit: submit }, input, h('button', { class: 'btn lime small', type: 'submit' }, '판정')),
+        button('못 들었어요 · 통과', skip, 'green'),
         message.startsWith('삐') && penaltyButton(),
         wrong && button('잘못 알아들었어요 · 맞음 처리', () => accept(wrong), 'dark'),
         h('p', { class: 'muted used' }, '나온 역: ' + (used.join(', ') || '아직 없음')),
@@ -87,6 +89,15 @@ export default {
       sound.beep(880, 0, 0.15); sound.beep(1320, 0.12, 0.2);
       const all = line.list.every((n) => used.includes(n));
       play((all ? '와, 전부 다 말했어요! ' : '정답! ') + names.join(', '));
+    }
+    /** 앱이 답을 못 들었을 때 친구들이 눌러 다음 사람으로 넘긴다 */
+    function skip() {
+      if (Date.now() - shownAt < 400) return; // 두 번 눌려서 한 명을 건너뛰지 않게
+      sound.unlock();
+      voice?.mark?.(); // 뒤늦게 들린 앞사람 말이 다음 사람 답이 되지 않게
+      wrong = null; turn = turn % players() + 1;
+      sound.beep(880, 0, 0.15);
+      play('통과! 다음 사람');
     }
     function judge(heard) {
       const found = findStation(line.list, heard);
