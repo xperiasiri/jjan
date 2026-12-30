@@ -1,5 +1,5 @@
 import { h, art, button, penaltyButton, sound, players, keeper } from '../core.js';
-import { rand, numberIn } from '../logic.js';
+import { rand, numbersIn, nearNumber } from '../logic.js';
 
 export default {
   id: 'updown', name: '업다운', desc: '숨은 숫자 맞히기', color: '#ffd1e8',
@@ -62,16 +62,26 @@ export default {
     if (old) { ({ target, low, high, turn } = old); result.textContent = `${low}~${high}`; update(); } else reset();
     root.append(h('h1', {}, '업다운'), art('updown', 140), info, result, penalty,
       h('p', { class: 'muted center' }, '음성을 켜고 숫자를 말하세요.'), toggle, pad, button('새 숫자로 다시', reset, 'dark'));
+    const fits = (n) => n >= low && n <= high;
+    /** 들은 말 후보 중 지금 범위에 맞는 숫자로 시작하는 것을 먼저 고른다 */
+    const read = (list) => {
+      const all = list.map(numbersIn).filter((x) => x.length);
+      const best = all.find((x) => fits(x[0])) || all[0];
+      if (best) return best;
+      const near = list.map((t) => nearNumber(t, low, high)).find((n) => n !== null);
+      return near === undefined ? [] : [near];
+    };
     return {
       command({ has, list }) {
         if (has('다시', '새숫자')) return reset();
-        const n = list.map(numberIn).find((x) => x !== null);
-        if (n === undefined) return false;
-        const ok = n >= low && n <= high;
-        guess(n);
+        const numbers = read(list);
+        if (!numbers.length || !target) return false;
+        const ok = fits(numbers[0]);
+        // 여러 사람이 이어서 말했으면 순서대로. 범위를 벗어난 숫자는 차례를 넘기지 않는다
+        numbers.forEach(guess);
         return ok;
       },
-      isAnswer: (list) => { const n = numberIn(list[0]); return n >= low && n <= high; },
+      isAnswer: (list) => !!target && fits(read(list)[0]),
       unmount: () => sound.hush()
     };
   }

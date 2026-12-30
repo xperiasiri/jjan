@@ -220,7 +220,7 @@ export const sound = {
 /**
  * 켜 두면 계속 듣는 음성인식. onReady(true) 일 때만 마이크가 실제로 듣고 있다.
  * onHearing(list): 말하는 도중에도 불린다
- * isAnswer(list): 이미 답이 다 된 말이면 true. 말이 끝났는지 오래 기다리지 않는다
+ * isAnswer(list): 이미 답이 다 된 말이면 true. 말이 끝났는지 오래 기다리지 않는다. 숫자를 돌려주면 그만큼(ms)만 기다린다
  */
 /** 들은 말 기록. 휴대폰마다 말을 보내는 방식이 달라서, 안 될 때 설정에서 복사해 본다. 앱을 닫으면 사라진다 */
 export const voiceLog = [];
@@ -296,7 +296,8 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
         // 짧은 말은 확정 없이 끝나기도 해서, 말이 멈추면 마지막으로 들은 것을 쓴다
         pending = list;
         clearTimeout(settle);
-        settle = setTimeout(flush, isAnswer(list) ? 400 : 1000);
+        const answer = isAnswer(list);
+        settle = setTimeout(flush, answer > 1 ? answer : answer ? 400 : 1000);
       }
     };
     rec.onerror = (e) => {
@@ -310,7 +311,7 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
       if (!wanted) return;
       quick = Date.now() - began < 300 ? quick + 1 : 0;
       if (quick > 4) return stop('음성인식을 시작하지 못했어요.');
-      timer = setTimeout(run, quick ? 250 : 30);
+      timer = setTimeout(run, quick ? 250 : 0); // 마이크가 꺼진 동안 한 말은 못 듣는다. 바로 다시 켠다
     };
     try { rec.start(); } catch { stop('음성인식을 시작하지 못했어요.'); }
   }

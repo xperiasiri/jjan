@@ -1,5 +1,5 @@
 import { h, art, button, penaltyButton, stepper, sound, players, store, keeper } from '../core.js';
-import { pick, initials, hearInitials, numberIn } from '../logic.js';
+import { pick, initials, hearInitials, initialsRun, numberIn } from '../logic.js';
 import { TWO, THREE } from '../initials.js';
 
 const TILES = ['#ff5c8a', '#6fd6ff', '#d4ff3f'];
@@ -146,6 +146,8 @@ export default {
         if (has('다른초성')) return draw();
         if (stage === 'over') { if (has('한판', '다시', '시작')) draw(); return; }
         if (has('없는단어')) return deny();
+        const run = initialsRun(list, letters, used); // 여러 사람이 이어서 말한 것
+        if (run.length) return run.forEach((w) => pass(w));
         const heard = hearInitials(list, letters, used);
         if (!heard) return false;
         const { word, result, near } = heard;

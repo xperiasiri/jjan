@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle } from '../js/logic.js';
+import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { TWO, THREE } from '../js/initials.js';
 
@@ -258,4 +258,32 @@ test('주루마블: 판과 이동', async () => {
   for (let n = 1; n <= 12; n++) assert.ok(clipsFor(n + '번 당첨'));
   for (const s of seats(12)) assert.equal(clipsFor(seatName(s) + ', 원샷')?.length, 2, s);
   assert.equal(clipsFor('본인, 직접 적은 벌칙'), null);
+});
+
+test('여러 사람이 빠르게 이어서 말한 답을 순서대로 읽는다', () => {
+  const cases = { '57 30': [57, 30], 오십칠: [57], '오십 칠': [57], '오십칠 삼십': [57, 30], 오십칠삼십: [57, 30], 5730: [57, 30], 이십오십: [20, 50], '이십 삼십 사십': [20, 30, 40], '음 57이요': [57], '30 아니 40': [40], 100: [100], 백: [100], 쉰일곱: [57], '57 57': [57], 뭐야: [] };
+  for (const [said, want] of Object.entries(cases)) assert.deepEqual(numbersIn(said), want, said);
+  for (let n = 1; n <= 100; n++) assert.deepEqual(numbersIn(String(n)), [n]);
+  const two = LINES.find((l) => l.name === '2호선').list, run = (...t) => stationRun(two, t);
+  assert.deepEqual(run('강남 역삼 선릉'), ['강남', '역삼', '선릉']);
+  assert.deepEqual(run('강남역역삼역선릉역'), ['강남', '역삼', '선릉']);
+  assert.deepEqual(run('강남역삼선릉'), ['강남', '역삼', '선릉']);
+  assert.deepEqual(run('역 역삼역'), ['역삼']);
+  assert.deepEqual(run('을지로 삼가 시청'), ['을지로3가', '시청']);
+  assert.deepEqual(run('음 강남'), ['강남']);
+  assert.deepEqual(run('아니 근데 강남 가면 뭐 있어'), []);
+  for (const l of LINES) for (const n of l.list) assert.deepEqual(stationRun(l.list, [n]), [n], l.name + n);
+  assert.deepEqual(freshSpeech(['강남역 역삼역'], '강남', true, 300, (x) => run(...x).length > 0).flatMap((x) => run(x)), ['역삼']);
+  assert.deepEqual(initialsRun(['가수 감사'], 'ㄱㅅ'), ['가수', '감사']);
+  assert.deepEqual(initialsRun(['가수감사'], 'ㄱㅅ'), ['가수', '감사']);
+  assert.deepEqual(initialsRun(['가수 감사'], 'ㄱㅅ', ['가수']), []);
+});
+test('멀리서 말해 조금 틀리게 적힌 답', () => {
+  const two = LINES.find((l) => l.name === '2호선').list, every = LINES.flatMap((l) => l.list);
+  assert.equal(nearStation(two, ['선능'], every), '선릉');
+  assert.equal(nearStation(two, ['역산'], every), '역삼');
+  assert.equal(nearStation(two, ['부산'], every), undefined);
+  assert.equal(nearStation(two, ['잠깐만'], every), undefined);
+  assert.equal(nearNumber('오시칠', 1, 100), 57);
+  assert.equal(nearNumber('뭐라고', 1, 100), null);
 });

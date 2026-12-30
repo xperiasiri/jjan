@@ -1,6 +1,8 @@
 import { h, art, button, penaltyButton, sound, players, store, keeper } from '../core.js';
-import { pick, findStation, CATEGORIES, isChecked, toggleCategory, linesIn, textOn } from '../logic.js';
+import { pick, findStation, stationRun, nearStation, normStation, CATEGORIES, isChecked, toggleCategory, linesIn, textOn } from '../logic.js';
 import { LINES } from '../lines.js';
+
+const EVERY = [...new Set(LINES.flatMap((l) => l.list))];
 
 export default {
   id: 'subway', name: '지하철 게임', desc: '호선 뽑고 역 이름 대기', color: '#7ee0a1',
@@ -49,11 +51,12 @@ export default {
         button('카테고리 다시 고르기', setup, 'dark')
       ].filter(Boolean));
     }
-    function accept(name) {
-      used = [...used, name]; wrong = null;
-      turn = turn % players() + 1;
+    /** names: 여러 사람이 빠르게 이어서 말했으면 여러 개 */
+    function accept(...names) {
+      used = [...used, ...names]; wrong = null;
+      turn = (turn - 1 + names.length) % players() + 1;
       sound.beep(880, 0, 0.15); sound.beep(1320, 0.12, 0.2);
-      play('정답! ' + name);
+      play('정답! ' + names.join(', '));
     }
     function judge(heard) {
       const found = findStation(line.list, heard);
@@ -67,7 +70,12 @@ export default {
     line = old && LINES.find((l) => l.name === old.name && l.group === old.group);
     if (line) { ({ turn, used } = old); play('이어서 해요!'); } else setup();
     return {
-      isAnswer: (list) => { const found = line && findStation(line.list, list); return !!found && !used.includes(found); },
+      isAnswer(list) {
+        const run = line ? stationRun(line.list, list.slice(0, 1)) : [], end = run[run.length - 1];
+        if (!end || used.includes(end)) return false;
+        // "강남" 뒤에 "구청" 이 더 올 수 있을 때만 조금 기다린다
+        return line.list.some((n) => n !== end && normStation(n).startsWith(normStation(end))) ? 400 : 150;
+      },
       command({ has, list, text, said }) {
         if (!line) {
           if (has('시작', '뽑')) return draw();
@@ -78,7 +86,12 @@ export default {
         if (has('다른호선', '다음호선', '호선뽑')) return draw();
         // 잡담을 오답으로 처리하지 않도록 짧은 말만 판정한다
         const found = findStation(line.list, [...list, ...list.flatMap((t) => t.split(' ').slice(-1))]);
+        const run = stationRun(line.list, list), fresh = run.filter((n, i) => !used.includes(n) && run.indexOf(n) === i);
+        if (fresh.length > 1) return accept(...fresh);
         if (found && !used.includes(found)) return accept(found);
+        if (fresh.length) return accept(fresh[0]);
+        const near = !found && nearStation(line.list, list, EVERY);
+        if (near && !used.includes(near)) return accept(near);
         if (text.length <= 12 && said.split(' ').length <= 2) judge(list);
         return false;
       }

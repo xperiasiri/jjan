@@ -74,6 +74,47 @@ export function numberIn(text) {
   return digits ? Number(digits[digits.length - 1]) : null;
 }
 
+/** 띄지 않고 붙은 숫자들을 나눈다. "오십칠삼십" → [57, 30], "5730" → [57, 30]. 나눌 수 없으면 null */
+function splitNumbers(t) {
+  if (!t) return [];
+  if (/^\d+$/.test(t)) return Number(t) <= 100 ? [Number(t)] : t.length % 2 ? null : t.match(/../g).map(Number);
+  for (let n = Math.min(5, t.length); n > 0; n--) {
+    // "이십오십" 은 25 와 10 이 아니라 20 과 50 이다
+    if (t[n] === '십' && n > 1 && DIGIT[t[n - 1]]) continue;
+    const first = toNumber(t.slice(0, n)), rest = first === null ? null : splitNumbers(t.slice(n));
+    if (rest) return [first, ...rest];
+  }
+  return null;
+}
+/** 여러 사람이 빠르게 이어서 말한 숫자를 순서대로 읽는다. "57 30" → [57, 30]. "아니" 로 고쳐 말하면 마지막 것만 */
+export function numbersIn(text) {
+  const words = text.split(/[\s,.!?]+/).filter(Boolean), out = [];
+  for (let i = 0; i < words.length;) {
+    let took = 1, found = null;
+    for (let n = Math.min(3, words.length - i); n > 0 && !found; n--) {
+      const part = words.slice(i, i + n);
+      if (n > 1 && part.some((w) => /\d/.test(w))) continue; // "57 30" 은 5730 이 아니다
+      const joined = part.join('').replace(/(번|이요|이야|이에요|입니다|으로|로|요|할게요?|갈게요?)$/, '');
+      if (n > 1) { const one = toNumber(joined); if (one !== null) { found = [one]; took = n; } } // "오십 칠" 은 57
+      else if (words.length === 1 || joined.length > 1 || /\d/.test(joined)) found = splitNumbers(joined);
+    }
+    if (found) out.push(...found);
+    i += took;
+  }
+  const list = out.filter((n, i) => n !== out[i - 1]);
+  if (!list.length) { const n = numberIn(text); return n === null ? [] : [n]; }
+  return /아니/.test(text) ? list.slice(-1) : list;
+}
+const sino = (n) => (n === 100 ? '백' : (n > 19 ? '일이삼사오육칠팔구'[Math.floor(n / 10) - 1] : '') + (n > 9 ? '십' : '') + (n % 10 ? '일이삼사오육칠팔구'[n % 10 - 1] : ''));
+/** 멀리서 말해 조금 틀리게 적힌 숫자("오시칠" → 57). 소리가 비슷한 숫자가 하나뿐일 때만 */
+export function nearNumber(text, low, high) {
+  const said = jamo(text.replace(/\s/g, ''));
+  if (text.replace(/\s/g, '').length < 3) return null;
+  const near = [];
+  for (let n = low; n <= high; n++) if (sino(n).length > 2 && distance(said, jamo(sino(n))) <= 1) near.push(n);
+  return near.length === 1 ? near[0] : null;
+}
+
 /**
  * 안드로이드는 이어서 한 말을 앞말에 붙여 "57 30" 처럼 보낸다. 이미 쓴 말(spent)을 떼고 새로 한 말만 남긴다.
  * 새로 한 말이 없으면 null. same: 이미 쓴 결과와 같은 칸인지, elapsed: 그 말을 쓴 뒤 지난 시간(ms)
@@ -122,6 +163,58 @@ export function findStation(list, heard) {
     const h = normStation(raw);
     const found = match(h) || (ALIAS[h] && match(normStation(ALIAS[h])));
     if (found) return found;
+  }
+}
+
+const matches = (name, h) => name && (normStation(name) === h || name.split('·').some((p) => normStation(p) === h));
+/** 붙여 적힌 역 이름들("강남역역삼역선릉역")을 끝까지 나눈다. 못 나누면 null */
+function splitStations(list, text) {
+  const names = list.flatMap((n) => [n, ...n.split('·')].map((p) => [normStation(p), n])).filter(([p]) => p);
+  for (const [a, b] of Object.entries(ALIAS)) { const n = list.find((x) => matches(x, normStation(b))); if (n) names.push([a, n]); }
+  names.sort((a, b) => b[0].length - a[0].length);
+  const failed = new Set();
+  const go = (i) => {
+    if (i === text.length) return [];
+    if (failed.has(i)) return null;
+    for (const [p, n] of names) {
+      if (!text.startsWith(p, i)) continue;
+      const end = i + p.length, rest = (text[end] === '역' && go(end + 1)) || go(end);
+      if (rest) return [n, ...rest];
+    }
+    failed.add(i);
+    return null;
+  };
+  // 앞말("강남")을 떼고 남은 "역 역삼역" 처럼 "역"만 앞에 남기도 한다
+  return go(0) || (text[0] === '역' ? go(1) : null);
+}
+/** 여러 사람이 빠르게 이어서 말한 역을 순서대로 찾는다. 역이 아닌 말이 더 많으면 잡담으로 본다 */
+export function stationRun(list, heard) {
+  const clean = (t) => t.replace(/[.,·!?]/g, '').replace(/삼가(?=역|\s|$)/g, '3가').replace(/사가(?=역|\s|$)/g, '4가').replace(/오가(?=역|\s|$)/g, '5가');
+  let best = [];
+  for (const raw of heard) {
+    const text = clean(raw), whole = splitStations(list, text.replace(/\s/g, ''));
+    if (whole?.length) return whole.filter((n, i) => n !== whole[i - 1]);
+    const words = text.split(/\s+/).filter(Boolean), found = [];
+    let odd = 0;
+    for (let i = 0; i < words.length;) {
+      let took = 1, got = null;
+      for (let n = Math.min(3, words.length - i); n > 0 && !got; n--) { got = splitStations(list, words.slice(i, i + n).join('')); if (got?.length) took = n; else got = null; }
+      if (got) found.push(...got); else odd++;
+      i += took;
+    }
+    if (found.length > best.length && odd <= found.length) best = found;
+  }
+  return best.filter((n, i) => n !== best[i - 1]);
+}
+/** 멀리서 말해 조금 틀리게 적힌 역. 소리가 자모 하나만 다른 역이 이 노선에 하나뿐이고, 들은 말이 다른 노선의 역 이름이 아닐 때만 */
+export function nearStation(list, heard, everywhere) {
+  if (findStation(everywhere, heard.slice(0, 1))) return undefined;
+  for (const raw of heard) {
+    const h = normStation(raw);
+    if (h.length < 2 || findStation(everywhere, [raw])) continue;
+    const room = h.length > 4 ? 2 : 1, said = jamo(h);
+    const near = list.filter((n) => [n, ...n.split('·')].some((p) => distance(said, jamo(normStation(p))) <= room));
+    if (near.length === 1) return near[0];
   }
 }
 
@@ -243,6 +336,17 @@ export function hearInitials(list, letters, used = []) {
   if (near && !used.includes(near)) return { word: near, result: 'ok', near: true };
   const first = (list[0] || '').trim();
   return first.length === n && initials(first) ? { word: first, result: 'wrong' } : null;
+}
+
+/** 빠르게 이어서 말한 단어들("가수 감사", "가수감사"). 모두 새로 나온 맞는 단어일 때만, 아니면 빈 목록 */
+export function initialsRun(list, letters, used = []) {
+  const n = letters.length;
+  for (const said of list) {
+    if (/아니/.test(said)) continue;
+    const words = said.split(/\s+/).flatMap((w) => (w.length > n && w.length % n === 0 ? w.match(new RegExp(`.{${n}}`, 'g')) : [w])).filter((w, i, all) => w && w !== all[i - 1]);
+    if (words.length > 1 && new Set(words).size === words.length && words.every((w) => initials(w) === letters && !used.includes(w))) return words;
+  }
+  return [];
 }
 
 /** 풍선이 터지는 순간의 [가장 빠른, 가장 늦은] 바람 양. 1은 한 차례에 넣는 가장 적은 양이다 */
