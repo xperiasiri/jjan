@@ -68,7 +68,9 @@ button:disabled { opacity: .5; cursor: default; }
 .penalty-card b { display: block; font-family: 'Black Han Sans', sans-serif; font-weight: 400; font-size: 21px; color: #c6a6ff; }
 .penalty-card small { color: #bdb9dd; }
 
-.choice { font-size: 17px; }
+.choice { font-size: 17px; word-break: keep-all; }
+.row > .choice:nth-child(4), .row > .choice:has(~ .choice:nth-child(4)) { padding-inline: 4px; font-size: 16px; }
+.line-name.long { font-size: 27px; word-break: keep-all; text-wrap: balance; }
 .choice small { display: block; font-size: 12px; font-weight: 400; }
 .choice.on { background: #d4ff3f; color: #15132b; }
 .cover { flex: 1; min-height: min(380px, 52vh); background: #000; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; font-size: 18px; }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
+import { AREAS, CONDITIONS, questions, stationsFor } from '../js/conditions.js';
 import { TWO, THREE } from '../js/initials.js';
 
 test('말한 숫자 읽기', () => {
@@ -286,4 +287,21 @@ test('멀리서 말해 조금 틀리게 적힌 답', () => {
   assert.equal(nearStation(two, ['잠깐만'], every), undefined);
   assert.equal(nearNumber('오시칠', 1, 100), 57);
   assert.equal(nearNumber('뭐라고', 1, 100), null);
+});
+
+test('조건 지하철: 역이 충분하고 조건에 맞는다', () => {
+  for (const count of [3, 5, 8, 12]) for (const level of ['easy', 'normal', 'hard']) {
+    const list = questions(['seoul'], level, count);
+    assert.ok(list.length >= 3, `${count}명 ${level} ${list.length}`);
+    for (const q of list) assert.ok(q.list.length >= 15 && new Set(q.list).size === q.list.length, q.name);
+  }
+  const of = (id, area = 'seoul') => stationsFor(CONDITIONS.find((c) => c.id === id), [area]);
+  assert.ok(of('three').includes('서울역') && !of('three').includes('강남'));
+  assert.ok(of('open').includes('회기') && !of('open').includes('강남'));
+  assert.ok(of('change').includes('이수') && !of('change').includes('신촌') && !of('change').includes('양평'));
+  const seoul = new Set(LINES.flatMap(AREAS[0].part));
+  for (const n of ['연천', '천안', '하남시청', '광명사거리', '판교', '부평구청', '지축', '과천']) assert.ok(!seoul.has(n), n);
+  for (const n of ['도봉산', '온수', '금천구청', '강일', '마천', '개화', '양원', '수서', '관악산', '남태령']) assert.ok(seoul.has(n), n);
+  // 조건에 맞는 역은 모두 말로 알아들을 수 있다
+  for (const q of questions(['capital'], 'mix', 5)) for (const n of q.list) assert.deepEqual(stationRun(q.list, [n]), [n], q.name + n);
 });
