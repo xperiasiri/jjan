@@ -311,18 +311,18 @@ test('병뚜껑 컬링: 거리, 부딪침, 벌칙', () => {
   assert.equal(launchSpeed(0, 300), null);
   assert.equal(launchSpeed(0, -10), null);
   const far = (speed) => 104 - restCaps([cap(0, 50, 104, launchSpeed(0, -speed))], 0).caps[0].y;
-  assert.ok(Math.abs(far(200) - 23) < 1 && Math.abs(far(600) - 69) < 1.5);
+  assert.ok(Math.abs(far(200) - 44) < 1 && Math.abs(far(400) - 88) < 1.5);
   assert.deepEqual(restCaps([cap(0, 50, 104, launchSpeed(0, -1000))], 0), { caps: [], reach: true });
-  assert.equal(restCaps([cap(0, 50, 104, launchSpeed(0, -100))], 0).reach, false);
+  assert.equal(restCaps([cap(0, 50, 104, launchSpeed(0, -58))], 0).reach, false);
   // 끝에 있던 뚜껑은 밀려 떨어지고 친 뚜껑은 남는다
-  const hit = restCaps([cap(0, 50, 5), cap(1, 50, 104, launchSpeed(0, -850))], 1).caps;
+  const hit = restCaps([cap(0, 50, 5), cap(1, 50, 104, launchSpeed(0, -445))], 1).caps;
   assert.deepEqual(hit.map((c) => c.id), [1]);
   assert.deepEqual(curlLosers([1, 0], hit), [0]);
   assert.deepEqual(curlLosers([1, 0], [cap(0, 10, 5), cap(1, 50, 30)]), [1]);
   // 뚜껑이 많아도 언젠가 멈추고 서로 겹치지 않는다
   for (let n = 0; n < 60; n++) {
     let caps = [];
-    for (let id = 0; id < 12; id++) caps = restCaps([...caps, cap(id, 50, 104, launchSpeed(Math.random() * 400 - 200, -500 - Math.random() * 450))], id).caps;
+    for (let id = 0; id < 12; id++) caps = restCaps([...caps, cap(id, 50, 104, launchSpeed(Math.random() * 210 - 105, -260 - Math.random() * 235))], id).caps;
     for (const a of caps) { assert.ok(a.y >= 0 && a.x >= 0 && a.x <= CURL.WIDTH); for (const b of caps) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > CURL.R * 2 - 1); }
   }
 });

@@ -184,10 +184,10 @@ export default {
 
     // ---- 손가락 ----
     const spot = (e) => { const box = canvas.getBoundingClientRect(), k = FULL / box.width; return { x: (e.clientY - box.top) * k, y: HEIGHT - (e.clientX - box.left) * k, t: e.timeStamp }; };
-    /** 손을 떼기 직전 0.08초 동안의 빠르기 */
+    /** 손을 떼기 직전 0.05초 동안의 빠르기. 길게 재면 막 밀기 시작한 느린 구간이 섞여 약해진다 */
     function release(e) {
       if (!drag || e.pointerId !== drag.id) return;
-      const end = drag.path[drag.path.length - 1], recent = drag.path.filter((p) => end.t - p.t <= 80), first = recent[0];
+      const end = drag.path[drag.path.length - 1], recent = drag.path.filter((p) => end.t - p.t <= 50), first = recent[0];
       const long = (end.t - first.t) / 1000, stale = e.timeStamp - end.t > 90; // 멈췄다가 뗀 것
       if (long <= 0 || stale) return failed();
       shoot((end.x - first.x) / long, (end.y - first.y) / long);

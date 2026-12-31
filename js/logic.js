@@ -469,7 +469,7 @@ export const CURL = { WIDTH: 120, HEIGHT: 124, LINE: 90, START: 104, R: 6.2, FRI
 export function launchSpeed(vx, vy) {
   const speed = Math.hypot(vx, vy);
   if (speed < 55 || vy > -speed * 0.3) return null;
-  const v = Math.sqrt(2 * CURL.FRICTION * Math.min(260, speed * 0.115));
+  const v = Math.sqrt(2 * CURL.FRICTION * Math.min(260, speed * 0.22));
   return [vx / speed * v, vy / speed * v];
 }
 /** 뚜껑들을 dt 초만큼 움직인다. hit: 가장 세게 부딪친 빠르기, fell: 이번에 떨어진 뚜껑 */
