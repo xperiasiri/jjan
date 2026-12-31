@@ -1,9 +1,10 @@
-import { h, button, penaltyButton, sound, players, keeper } from '../core.js';
-import { shuffle, CURL, slideCaps, restCaps, launchSpeed, curlLosers } from '../logic.js';
+import { h, button, penaltyButton, sound, store, players, keeper } from '../core.js';
+import { shuffle, CURL, slideCaps, restCaps, launchSpeed, flickSpeed, curlLosers } from '../logic.js';
 
 const COLORS = ['#ff4f8b', '#3fc8ff', '#d4ff3f', '#b57bff', '#ffb52e', '#4fe08a', '#ff7a45', '#7f9bff', '#ffffff', '#38e0d0', '#ff9ad5', '#e8c07a'];
 const { WIDTH, HEIGHT, LINE, START, R } = CURL;
 const TOP = 14, FULL = HEIGHT + TOP; // 상 끝 너머로 떨어지는 모습이 보이게 오른쪽을 비워 둔다
+const POWERS = [[0.7, '약하게'], [1, '보통'], [1.5, '세게']];
 const DEMO = 2.2; // 날리는 시범 한 번의 길이(초)
 const STEP = 1 / 240;
 
@@ -17,6 +18,8 @@ export default {
     const info = h('p', { class: 'turn curl-info', role: 'status' });
     const canvas = h('canvas', { class: 'curl-table', role: 'img', 'aria-label': '병뚜껑을 튕기는 술상' });
     const how = h('p', { class: 'curl-how' });
+    const power = h('div');
+    let force = store.get('curl-power', 1);
     const HOW = [h('b', {}, '뚜껑을 누르고 오른쪽으로 휙!'), h('small', {}, '멈추지 말고 밀면서 손을 떼세요. 빨리 밀수록 멀리 가요.')];
     const pen = canvas.getContext('2d');
     const penalty = penaltyButton(true), again = button('다시 하기', reset, 'green');
@@ -34,9 +37,17 @@ export default {
       penalty.hidden = again.hidden = true;
       ready();
     }
+    /** 날아가는 힘. 휴대폰마다 미는 느낌이 달라서 고를 수 있다. 판 도중에는 바꾸지 못한다 */
+    function drawPower() {
+      power.hidden = at > 0 || stage === 'over';
+      power.replaceChildren(h('p', { class: 'muted center' }, '날아가는 힘'), h('div', { class: 'row' }, POWERS.map(([value, label]) => h('button', {
+        class: 'btn choice' + (value === force ? ' on' : ''), type: 'button', 'aria-pressed': String(value === force),
+        onclick: () => { force = value; store.set('curl-power', value); drawPower(); }
+      }, label))));
+    }
     /** 다음 사람의 병뚜껑을 출발 자리에 놓는다. 튕겨 온 뚜껑이 있으면 피해서 놓는다 */
     function ready(note = '', wait = 3) {
-      stage = 'aim'; drag = null; crossed = false; dirty = true;
+      stage = 'aim'; drag = null; crossed = false; dirty = true; drawPower();
       how.hidden = false; how.replaceChildren(...HOW);
       demo = at ? -wait : 0; // 첫 사람에게는 바로, 그다음부터는 가만히 있으면 시범을 보여 준다
       const y = START, spots = [60, 44, 76, 28, 92, 14, 106];
@@ -48,7 +59,7 @@ export default {
     function shoot(vx, vy) {
       const cap = mine();
       drag = null; dirty = true;
-      const v = launchSpeed(vx, vy);
+      const v = launchSpeed(vx * force, vy * force);
       if (!v) return failed();
       [cap.vx, cap.vy] = v;
       stage = 'move'; rest = 0; crossed = false;
@@ -79,7 +90,7 @@ export default {
       timer = setTimeout(at < order.length ? ready : finish, 900);
     }
     function finish() {
-      stage = 'over'; how.hidden = true; keep.clear(); dirty = true;
+      stage = 'over'; how.hidden = power.hidden = true; keep.clear(); dirty = true;
       losers = curlLosers(order, caps);
       const fell = losers.some((id) => !caps.some((c) => c.id === id));
       info.replaceChildren(h('span', { class: 'result-line red-text' + (losers.length > 2 ? ' many' : '') }, `${names(losers)} 당첨!`),
@@ -184,13 +195,12 @@ export default {
 
     // ---- 손가락 ----
     const spot = (e) => { const box = canvas.getBoundingClientRect(), k = FULL / box.width; return { x: (e.clientY - box.top) * k, y: HEIGHT - (e.clientX - box.left) * k, t: e.timeStamp }; };
-    /** 손을 떼기 직전 0.05초 동안의 빠르기. 길게 재면 막 밀기 시작한 느린 구간이 섞여 약해진다 */
     function release(e) {
       if (!drag || e.pointerId !== drag.id) return;
-      const end = drag.path[drag.path.length - 1], recent = drag.path.filter((p) => end.t - p.t <= 50), first = recent[0];
-      const long = (end.t - first.t) / 1000, stale = e.timeStamp - end.t > 90; // 멈췄다가 뗀 것
-      if (long <= 0 || stale) return failed();
-      shoot((end.x - first.x) / long, (end.y - first.y) / long);
+      clearTimeout(drag.late);
+      const end = drag.path[drag.path.length - 1];
+      if (e.timeStamp - end.t > 90 && !drag.late) return failed(); // 출발선 앞에서 멈췄다가 뗀 것
+      shoot(...flickSpeed(drag.path));
     }
     canvas.onpointerdown = (e) => {
       if (stage !== 'aim' || drag || e.button) return;
@@ -208,16 +218,18 @@ export default {
       cap.x = Math.min(WIDTH - R, Math.max(R, p.x + drag.dx));
       cap.y = Math.min(HEIGHT - R, Math.max(LINE + 1, p.y + drag.dy));
       dirty = true;
-      if (p.y + drag.dy < LINE - 12) release(e); // 손으로 끝까지 밀고 가지 못한다
+      // 뚜껑은 출발선에서 멈춰 있고, 손가락은 넘어가도 잠깐 더 잰다. 선을 넘은 뒤에 가장 빨라지기 때문이다
+      const { pointerId } = e;
+      if (p.y + drag.dy < LINE && !drag.late) drag.late = setTimeout(() => release({ pointerId, timeStamp: 0 }), 130);
     };
     canvas.onpointerup = release;
-    canvas.onpointercancel = () => { if (drag) failed(); };
+    canvas.onpointercancel = () => { if (drag) { clearTimeout(drag.late); failed(); } };
     const resized = () => { dirty = true; };
     const watch = new ResizeObserver(resized);
 
     root.append(h('h1', {}, '병뚜껑 컬링'),
       h('p', { class: 'muted' }, '상 끝에 가깝게 세우세요. 떨어지면 당첨! 남의 뚜껑을 쳐서 떨어뜨려도 돼요.'),
-      info, penalty, canvas, how, again);
+      info, penalty, canvas, how, power, again);
     watch.observe(canvas);
     const old = keep.load();
     reset();
@@ -229,7 +241,7 @@ export default {
     frame = requestAnimationFrame(tick);
     return {
       command({ has }) { if (has('다시', '한판') && stage === 'over') reset(); },
-      unmount() { cancelAnimationFrame(frame); clearTimeout(timer); watch.disconnect(); }
+      unmount() { clearTimeout(drag?.late); cancelAnimationFrame(frame); clearTimeout(timer); watch.disconnect(); }
     };
   }
 };

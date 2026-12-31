@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle, CURL, launchSpeed, restCaps, curlLosers, shellRound, shellPlan, shellEnd } from '../js/logic.js';
+import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle, CURL, launchSpeed, flickSpeed, restCaps, curlLosers, shellRound, shellPlan, shellEnd } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { AREAS, CONDITIONS, questions, stationsFor } from '../js/conditions.js';
 import { TWO, THREE } from '../js/initials.js';
@@ -325,6 +325,14 @@ test('병뚜껑 컬링: 거리, 부딪침, 벌칙', () => {
     for (let id = 0; id < 12; id++) caps = restCaps([...caps, cap(id, 50, 104, launchSpeed(Math.random() * 210 - 105, -260 - Math.random() * 235))], id).caps;
     for (const a of caps) { assert.ok(a.y >= 0 && a.x >= 0 && a.x <= CURL.WIDTH); for (const b of caps) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > CURL.R * 2 - 1); }
   }
+});
+
+test('컬링: 떼는 순간 느려져도 가장 빨랐던 빠르기로 날린다', () => {
+  const path = []; // 0.1초 동안 300cm/초로 밀다가 0.03초 동안 느려진다
+  for (let t = 0; t <= 130; t += 8) path.push({ x: 50, y: 104 - (t <= 100 ? t * 0.3 : 30 + (t - 100) * 0.05), t });
+  const [vx, vy] = flickSpeed(path);
+  assert.ok(vx === 0 && Math.abs(vy + 300) < 15);
+  assert.deepEqual(flickSpeed([{ x: 50, y: 104, t: 0 }]), [0, 0]);
 });
 
 test('야바위: 섞은 뒤 구슬 자리와 난이도', () => {

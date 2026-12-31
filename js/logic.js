@@ -465,6 +465,18 @@ export function judgeColor(list, answer, trap, trapName) {
 // y 는 낭떠러지까지 남은 거리. 화면에는 옆으로 눕혀 그려서 y 가 줄면 오른쪽으로 간다.
 // START 는 휴대폰 왼쪽 가장자리(밀면 뒤로가기)에 손이 닿지 않게 안쪽으로 들여놓은 출발 자리다.
 export const CURL = { WIDTH: 120, HEIGHT: 124, LINE: 90, START: 104, R: 6.2, FRICTION: 160 };
+/** 손을 떼기 전 0.15초 가운데 가장 빨랐던 0.03초쯤의 빠르기. 손가락은 떼는 순간 느려지므로 마지막 값만 보면 약하게 나온다 */
+export function flickSpeed(path) {
+  const end = path[path.length - 1].t, near = path.filter((p) => end - p.t <= 150);
+  let best = [0, 0];
+  near.forEach((b, i) => {
+    const a = near.slice(0, i).reverse().find((p) => b.t - p.t >= 25);
+    if (!a) return;
+    const v = [(b.x - a.x) / (b.t - a.t) * 1000, (b.y - a.y) / (b.t - a.t) * 1000];
+    if (-v[1] > -best[1]) best = v;
+  });
+  return best;
+}
 /** 손가락 빠르기(cm/초)를 뚜껑의 처음 빠르기로 바꾼다. 가는 거리가 손가락 빠르기에 비례한다. 너무 약하거나 낭떠러지 쪽이 아니면 null */
 export function launchSpeed(vx, vy) {
   const speed = Math.hypot(vx, vy);
