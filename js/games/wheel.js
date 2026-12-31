@@ -18,7 +18,7 @@ function fit(text, share) {
 function paint(wheel, items, slots, radius, color, fitted = false) {
   let end = 0;
   const cuts = slots.map(({ share }) => { const from = end; end += share * 360; return { from, to: end, mid: (from + end) / 2 }; });
-  wheel.style.background = `conic-gradient(${slots.map((s, i) => `#15132b ${cuts[i].from}deg ${cuts[i].from + 0.8}deg, ${color(s.item)} ${cuts[i].from + 0.8}deg ${cuts[i].to}deg`).join(',')})`;
+  wheel.style.background = !slots.length ? '#2a274a' : `conic-gradient(${slots.map((s, i) => `#15132b ${cuts[i].from}deg ${cuts[i].from + 0.8}deg, ${color(s.item)} ${cuts[i].from + 0.8}deg ${cuts[i].to}deg`).join(',')})`;
   wheel.replaceChildren(...slots.map(({ item, share }, i) => h('span', { style: `transform:translate(-50%,-50%) rotate(${cuts[i].mid}deg) translateY(-${radius}px)${share < 0.13 ? ' rotate(90deg)' : ''}${share < 0.03 ? ';font-size:9px' : ''}${fitted ? fit(items[item], share) : ''}` }, share < 0.018 ? '' : items[item])));
 }
 
@@ -27,7 +27,11 @@ export default {
   hint: '“돌려”, “유지”, “변경” 다음에 새 벌칙 말하기',
   mount(root) {
     const who = seats(players());
-    const penalty = { title: '벌칙', max: 12, length: LENGTH, items: store.get('penalties', ['원샷', '반샷', '노래 한 소절', '애교', '물 마시기']), key: 'penalties' };
+    const penalty = { title: '벌칙', max: 12, length: LENGTH, fields: store.get('penalties', ['원샷', '반샷', '노래 한 소절', '애교', '물 마시기']), items: [] };
+    // fields 는 입력칸 그대로(빈칸 포함), items 는 룰렛에 올라가는 것(빈칸 제외)
+    penalty.items = penalty.fields.filter(Boolean);
+    let erased = null;
+    const spinButton = button('', spin, 'purple');
     let odds = store.get('wheel-odds', 70);
     let order = store.get('wheel-order', 'penalty');
     let result = null, mode = 'idle', timer = null, frame = 0, news = [], closed = false;
@@ -46,29 +50,44 @@ export default {
       paint(outerEl, penalty.items, wheels.penalty.slots(), 128, (i) => PENALTY_COLORS[i], true);
       paint(innerEl, who, wheels.who.slots(), 62, (i) => (i ? ['#2f6fb0', '#8a2f6b'][i % 2] : '#5b3fd1'));
     }
-    function update(items) {
-      penalty.items = items;
-      store.set('penalties', items);
-      paintAll();
+    function update(fields) {
+      penalty.fields = fields;
+      penalty.items = fields.filter(Boolean);
+      store.set('penalties', fields);
+      paintAll(); ready();
+    }
+    function ready() {
+      spinButton.disabled = !penalty.items.length;
+      spinButton.textContent = penalty.items.length ? '돌리기!' : '벌칙을 하나 이상 적어 주세요';
+    }
+    function reset() {
+      if (erased) { update(erased); erased = null; } else { erased = penalty.fields; update(erased.map(() => '')); }
+      render();
     }
     function editor() {
       const list = penalty;
       const count = (d) => () => {
-        const n = list.items.length;
-        if (d > 0 && n < list.max) update([...list.items, list.title + (n + 1)]);
-        if (d < 0 && n > 2) update(list.items.slice(0, -1));
-        render();
+        const n = list.fields.length;
+        if (d > 0 && n < list.max) update([...list.fields, '']);
+        if (d < 0 && n > 2) update(list.fields.slice(0, -1));
+        erased = null; render();
       };
+      const resetButton = button(erased ? '되돌리기' : '전체 초기화', reset, 'dark');
+      resetButton.disabled = !erased && !list.items.length;
       return [
         h('div', { class: 'stepper' },
           h('button', { 'aria-label': list.title + ' 줄이기', onclick: count(-1) }, '−'),
-          h('span', {}, `${list.title} ${list.items.length}개`),
+          h('span', {}, `${list.title} ${list.fields.length}개`),
           h('button', { 'aria-label': list.title + ' 늘리기', onclick: count(1) }, '+')),
-        ...list.items.map((value, i) => h('input', {
-          class: 'text', 'aria-label': `${list.title} ${i + 1}`, value, maxlength: list.length,
-          // 글자를 칠 때마다 저장한다. 다 지운 채로 두면 원래 벌칙으로 돌아간다
-          oninput: (e) => update(list.items.map((x, j) => (j === i ? e.target.value.trim() || value : x))),
-          onblur: (e) => { if (!e.target.value.trim()) e.target.value = value; }
+        resetButton,
+        h('p', { class: 'muted' }, '비워 둔 칸은 룰렛에서 빠져요.'),
+        ...list.fields.map((value, i) => h('input', {
+          class: 'text', 'aria-label': `${list.title} ${i + 1}`, value, maxlength: list.length, placeholder: `${list.title} ${i + 1}`,
+          // 글자를 칠 때마다 저장한다. 다 지우면 빈칸으로 남는다
+          oninput: (e) => {
+            update(list.fields.map((x, j) => (j === i ? e.target.value.trim() : x)));
+            erased = null; resetButton.textContent = '전체 초기화'; resetButton.disabled = !list.items.length;
+          }
         }))
       ];
     }
@@ -129,7 +148,7 @@ export default {
       frame = requestAnimationFrame(step);
     }
     function spin() {
-      if (mode !== 'idle') return;
+      if (mode !== 'idle' || !penalty.items.length) return;
       sound.unlock(); sound.hush();
       const first = order === 'random' ? (Math.random() < 0.5 ? 'penalty' : 'who') : order;
       const second = first === 'penalty' ? 'who' : 'penalty';
@@ -161,7 +180,8 @@ export default {
     function keep() { mode = 'idle'; render(); }
     function edit() { mode = 'edit'; render(); }
     function change(value) {
-      if (value.trim()) update(penalty.items.map((p, i) => (i === result.b ? value.trim().slice(0, LENGTH) : p)));
+      let at = -1;
+      if (value.trim()) update(penalty.fields.map((p) => (p && ++at === result.b ? value.trim().slice(0, LENGTH) : p)));
       mode = 'idle'; render();
     }
     function render() {
@@ -177,8 +197,9 @@ export default {
         return panel.replaceChildren(h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); change(input.value); } },
           input, h('button', { class: 'btn lime small', type: 'submit' }, '저장')));
       }
+      ready();
       panel.replaceChildren(
-        button('돌리기!', spin, 'purple'),
+        spinButton,
         h('h2', {}, '공개 순서'), orderPicker(),
         h('h2', {}, '본인이 걸릴 확률'), ...oddsPicker(),
         h('h2', {}, '벌칙'), ...editor());
