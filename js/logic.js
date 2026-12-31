@@ -460,3 +460,79 @@ export function judgeColor(list, answer, trap, trapName) {
   if (said.includes(answer)) return 'pass';
   return said[0] === trap ? trapName : 'other';
 }
+
+// ---- 병뚜껑 컬링 ---- 길이는 cm 로 친다. y = 0 이 상의 끝(낭떠러지)이고 아래로 갈수록 커진다
+export const CURL = { WIDTH: 100, HEIGHT: 142, LINE: 116, R: 6.2, FRICTION: 160 };
+/** 손가락 빠르기(cm/초)를 뚜껑의 처음 빠르기로 바꾼다. 가는 거리가 손가락 빠르기에 비례한다. 너무 약하거나 아래로 튕기면 null */
+export function launchSpeed(vx, vy) {
+  const speed = Math.hypot(vx, vy);
+  if (speed < 40 || vy > -speed * 0.3) return null;
+  const v = Math.sqrt(2 * CURL.FRICTION * Math.min(260, speed * 0.2));
+  return [vx / speed * v, vy / speed * v];
+}
+/** 뚜껑들을 dt 초만큼 움직인다. hit: 가장 세게 부딪친 빠르기, fell: 이번에 떨어진 뚜껑 */
+export function slideCaps(caps, dt) {
+  const { WIDTH, HEIGHT, R, FRICTION } = CURL;
+  let hit = 0;
+  for (const c of caps) {
+    const v = Math.hypot(c.vx, c.vy);
+    if (!v) continue;
+    const k = Math.max(0, v - FRICTION * dt) / v;
+    c.vx *= k; c.vy *= k;
+    c.x += c.vx * dt; c.y += c.vy * dt;
+    c.turn = (c.turn || 0) + c.vx * dt * 0.05 + v * dt * 0.02;
+    if (c.x < R) { c.x = R; c.vx = Math.abs(c.vx) * 0.6; }
+    if (c.x > WIDTH - R) { c.x = WIDTH - R; c.vx = -Math.abs(c.vx) * 0.6; }
+    if (c.y > HEIGHT - R) { c.y = HEIGHT - R; c.vy = -Math.abs(c.vy) * 0.6; }
+  }
+  for (let i = 0; i < caps.length; i++) for (let j = i + 1; j < caps.length; j++) {
+    const a = caps[i], b = caps[j], d = Math.hypot(b.x - a.x, b.y - a.y);
+    if (d >= R * 2) continue;
+    const nx = d ? (b.x - a.x) / d : 0, ny = d ? (b.y - a.y) / d : -1, push = (R * 2 - d) / 2;
+    a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+    const near = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+    if (near <= 0) continue;
+    const j2 = near * 0.92; // 같은 무게라 빠르기를 거의 그대로 넘겨준다
+    a.vx -= j2 * nx; a.vy -= j2 * ny; b.vx += j2 * nx; b.vy += j2 * ny;
+    hit = Math.max(hit, near);
+  }
+  return { hit, fell: caps.filter((c) => c.y < 0) };
+}
+/** 다 멈췄을 때의 모습. reach: 튕긴 뚜껑이 선을 넘었거나 다른 뚜껑을 쳤나 */
+export function restCaps(caps, id) {
+  let now = caps.map((c) => ({ ...c })), reach = false;
+  while (now.some((c) => c.vx || c.vy)) {
+    const { hit, fell } = slideCaps(now, 1 / 240), mine = now.find((c) => c.id === id);
+    if (hit || !mine || mine.y < CURL.LINE) reach = true;
+    if (fell.length) now = now.filter((c) => !fell.includes(c));
+  }
+  return { caps: now, reach };
+}
+/** 떨어진 사람 모두. 없으면 끝에서 가장 먼 사람 */
+export function curlLosers(order, caps) {
+  const fell = order.filter((id) => !caps.some((c) => c.id === id)).sort((a, b) => a - b);
+  if (fell.length) return fell;
+  const far = Math.max(...caps.map((c) => c.y));
+  return caps.filter((c) => far - c.y < 0.05).map((c) => c.id).sort((a, b) => a - b);
+}
+
+// ---- 야바위 ----
+export const SHELL_SPEED = { slow: 620, normal: 450, fast: 320 };
+/** 이번 판의 잔 수, 섞는 횟수, 한 번 섞는 시간(ms) */
+export const shellRound = (round, level) => ({
+  cups: round < 4 ? 3 : 4,
+  times: Math.min(16, 5 + round),
+  ms: Math.max(170, Math.round(SHELL_SPEED[level] * 0.86 ** (round - 1)))
+});
+/** 자리를 맞바꿀 짝들. 방금 바꾼 짝을 바로 되돌리지 않는다 */
+export function shellPlan(cups, times) {
+  const plan = [];
+  while (plan.length < times) {
+    const [a, b] = shuffle(Array.from({ length: cups }, (_, i) => i)), last = plan[plan.length - 1];
+    if (last && last.includes(a) && last.includes(b)) continue;
+    plan.push([a, b]);
+  }
+  return plan;
+}
+/** 처음에 slot 자리에 있던 것이 다 섞은 뒤 어느 자리에 있나 */
+export const shellEnd = (slot, plan) => plan.reduce((s, [a, b]) => (s === a ? b : s === b ? a : s), slot);

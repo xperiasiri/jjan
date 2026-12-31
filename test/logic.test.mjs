@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle } from '../js/logic.js';
+import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle, CURL, launchSpeed, restCaps, curlLosers, shellRound, shellPlan, shellEnd } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { AREAS, CONDITIONS, questions, stationsFor } from '../js/conditions.js';
 import { TWO, THREE } from '../js/initials.js';
@@ -304,4 +304,37 @@ test('조건 지하철: 역이 충분하고 조건에 맞는다', () => {
   for (const n of ['도봉산', '온수', '금천구청', '강일', '마천', '개화', '양원', '수서', '관악산', '남태령']) assert.ok(seoul.has(n), n);
   // 조건에 맞는 역은 모두 말로 알아들을 수 있다
   for (const q of questions(['capital'], 'mix', 5)) for (const n of q.list) assert.deepEqual(stationRun(q.list, [n]), [n], q.name + n);
+});
+
+test('병뚜껑 컬링: 거리, 부딪침, 벌칙', () => {
+  const cap = (id, x, y, v = [0, 0]) => ({ id, x, y, vx: v[0], vy: v[1] });
+  assert.equal(launchSpeed(0, 300), null);
+  assert.equal(launchSpeed(0, -10), null);
+  const far = (speed) => 131 - restCaps([cap(0, 50, 131, launchSpeed(0, -speed))], 0).caps[0].y;
+  assert.ok(Math.abs(far(200) - 40) < 1 && Math.abs(far(600) - 120) < 1.5);
+  assert.deepEqual(restCaps([cap(0, 50, 131, launchSpeed(0, -900))], 0), { caps: [], reach: true });
+  assert.equal(restCaps([cap(0, 50, 131, launchSpeed(0, -50))], 0).reach, false);
+  // 끝에 있던 뚜껑은 밀려 떨어지고 친 뚜껑은 남는다
+  const hit = restCaps([cap(0, 50, 5), cap(1, 50, 131, launchSpeed(0, -700))], 1).caps;
+  assert.deepEqual(hit.map((c) => c.id), [1]);
+  assert.deepEqual(curlLosers([1, 0], hit), [0]);
+  assert.deepEqual(curlLosers([1, 0], [cap(0, 10, 5), cap(1, 50, 30)]), [1]);
+  // 뚜껑이 많아도 언젠가 멈추고 서로 겹치지 않는다
+  for (let n = 0; n < 60; n++) {
+    let caps = [];
+    for (let id = 0; id < 12; id++) caps = restCaps([...caps, cap(id, 50, 131, launchSpeed(Math.random() * 300 - 150, -350 - Math.random() * 300))], id).caps;
+    for (const a of caps) { assert.ok(a.y >= 0 && a.x >= 0 && a.x <= CURL.WIDTH); for (const b of caps) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > CURL.R * 2 - 1); }
+  }
+});
+
+test('야바위: 섞은 뒤 구슬 자리와 난이도', () => {
+  for (let round = 1; round <= 12; round++) for (const level of ['slow', 'normal', 'fast']) {
+    const { cups, times, ms } = shellRound(round, level), plan = shellPlan(cups, times);
+    assert.equal(cups, round < 4 ? 3 : 4);
+    assert.ok(ms >= 170 && plan.length === times);
+    plan.forEach(([a, b], i) => { assert.notEqual(a, b); if (i) assert.notDeepEqual([a, b].sort(), [...plan[i - 1]].sort()); });
+    const row = Array.from({ length: cups }, (_, i) => i);
+    for (const [a, b] of plan) [row[a], row[b]] = [row[b], row[a]];
+    for (let s = 0; s < cups; s++) assert.equal(row[shellEnd(s, plan)], s);
+  }
 });
