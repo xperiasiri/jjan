@@ -2,19 +2,22 @@ import { h, button, penaltyButton, sound, players, keeper } from '../core.js';
 import { shuffle, CURL, slideCaps, restCaps, launchSpeed, curlLosers } from '../logic.js';
 
 const COLORS = ['#ff4f8b', '#3fc8ff', '#d4ff3f', '#b57bff', '#ffb52e', '#4fe08a', '#ff7a45', '#7f9bff', '#ffffff', '#38e0d0', '#ff9ad5', '#e8c07a'];
-const { WIDTH, HEIGHT, LINE, R } = CURL;
-const TOP = 16, FULL = HEIGHT + TOP; // 상 끝 너머로 떨어지는 모습이 보이게 위를 비워 둔다
+const { WIDTH, HEIGHT, LINE, START, R } = CURL;
+const TOP = 14, FULL = HEIGHT + TOP; // 상 끝 너머로 떨어지는 모습이 보이게 오른쪽을 비워 둔다
+const DEMO = 2.2; // 날리는 시범 한 번의 길이(초)
 const STEP = 1 / 240;
 
 export default {
   id: 'curl', name: '병뚜껑 컬링', desc: '상 끝까지 아슬아슬!', color: '#ff9f6b', alias: ['컬링', '병뚜껑'],
-  hint: '병뚜껑을 위로 튕기세요. 끝나면 “다시”',
+  hint: '병뚜껑을 오른쪽으로 휙 미세요. 끝나면 “다시”',
   mount(root) {
-    const keep = keeper('curl');
+    const keep = keeper('curl-side');
     let order = [], at = 0, caps = [], falls = [], stage = 'aim', losers = [], drag = null, crossed = false;
-    let frame = 0, timer = 0, last = 0, rest = 0, clacked = 0, dirty = true;
+    let frame = 0, timer = 0, last = 0, rest = 0, clacked = 0, dirty = true, demo = 0;
     const info = h('p', { class: 'turn curl-info', role: 'status' });
     const canvas = h('canvas', { class: 'curl-table', role: 'img', 'aria-label': '병뚜껑을 튕기는 술상' });
+    const how = h('p', { class: 'curl-how' });
+    const HOW = [h('b', {}, '뚜껑을 누르고 오른쪽으로 휙!'), h('small', {}, '멈추지 말고 밀면서 손을 떼세요. 빨리 밀수록 멀리 가요.')];
     const pen = canvas.getContext('2d');
     const penalty = penaltyButton(true), again = button('다시 하기', reset, 'green');
     const wood = new Image();
@@ -32,11 +35,13 @@ export default {
       ready();
     }
     /** 다음 사람의 병뚜껑을 출발 자리에 놓는다. 튕겨 온 뚜껑이 있으면 피해서 놓는다 */
-    function ready(note = '') {
+    function ready(note = '', wait = 3) {
       stage = 'aim'; drag = null; crossed = false; dirty = true;
-      const y = HEIGHT - R - 5, spots = [50, 36, 64, 22, 78, 10, 90];
+      how.hidden = false; how.replaceChildren(...HOW);
+      demo = at ? -wait : 0; // 첫 사람에게는 바로, 그다음부터는 가만히 있으면 시범을 보여 준다
+      const y = START, spots = [60, 44, 76, 28, 92, 14, 106];
       const free = (x) => caps.every((c) => Math.hypot(c.x - x, c.y - y) > R * 2.1);
-      caps.push({ id: order[at], x: spots.find(free) ?? 50, y, vx: 0, vy: 0, turn: 0 });
+      caps.push({ id: order[at], x: spots.find(free) ?? 60, y, vx: 0, vy: 0, turn: 0 });
       const next = order[at + 1];
       info.replaceChildren(note, h('b', {}, `${order[at] + 1}번`), ' 차례!', next === undefined ? ' · 마지막' : ` · 다음은 ${next + 1}번`);
     }
@@ -44,7 +49,7 @@ export default {
       const cap = mine();
       drag = null; dirty = true;
       const v = launchSpeed(vx, vy);
-      if (!v) return;
+      if (!v) return failed();
       [cap.vx, cap.vy] = v;
       stage = 'move'; rest = 0; crossed = false;
       // 구르는 중에 나갔다 와서 다시 튕기지 못하게, 어디에 설지 미리 계산해 저장한다
@@ -53,12 +58,19 @@ export default {
       sound.puff(0.18);
       navigator.vibrate?.(15);
     }
+    /** 뚜껑이 날아가지 않았을 때. 까닭을 알려 주고 시범을 다시 보여 준다 */
+    function failed() {
+      const cap = mine();
+      drag = null; dirty = true; demo = 0;
+      cap.y = START;
+      how.replaceChildren(h('b', {}, '멈추지 말고 휙 밀면서 떼세요'), h('small', {}, '손가락 시범을 따라 해 보세요.'));
+    }
     function settled() {
       const cap = mine();
       if (cap && !crossed) {
         caps = caps.filter((c) => c !== cap);
         sound.beep(300, 0, 0.12, 'triangle');
-        return ready('선을 못 넘었어요. 다시! ');
+        return ready('선을 못 넘었어요. 더 빨리! ', 0);
       }
       stage = 'wait';
       const close = cap && cap.y < R;
@@ -67,7 +79,7 @@ export default {
       timer = setTimeout(at < order.length ? ready : finish, 900);
     }
     function finish() {
-      stage = 'over'; keep.clear(); dirty = true;
+      stage = 'over'; how.hidden = true; keep.clear(); dirty = true;
       losers = curlLosers(order, caps);
       const fell = losers.some((id) => !caps.some((c) => c.id === id));
       info.replaceChildren(h('span', { class: 'result-line red-text' + (losers.length > 2 ? ' many' : '') }, `${names(losers)} 당첨!`),
@@ -96,6 +108,7 @@ export default {
         dirty = true;
       }
       if (falls.length) { falls.forEach((f) => { f.age += dt; }); falls = falls.filter((f) => f.age < 0.7); dirty = true; }
+      if (stage === 'aim' && !drag) { demo += dt; if (demo > 0) dirty = true; }
       if (dirty) draw();
     }
 
@@ -113,7 +126,7 @@ export default {
       pen.lineWidth = r * 0.06;
       pen.strokeStyle = '#0005';
       for (let i = 0; i < 21; i++) { const a = (i + 0.5) / 21 * Math.PI * 2; pen.beginPath(); pen.moveTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8); pen.lineTo(Math.cos(a) * r * 0.93, Math.sin(a) * r * 0.93); pen.stroke(); }
-      pen.rotate(-(c.turn || 0));
+      pen.rotate(-(c.turn || 0) - Math.PI / 2);
       const shine = pen.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.05, 0, 0, r);
       shine.addColorStop(0, '#ffffffd0'); shine.addColorStop(0.35, '#ffffff20'); shine.addColorStop(1, '#00000055');
       pen.beginPath(); pen.arc(0, 0, r * 0.78, 0, 7); pen.fillStyle = color; pen.fill(); pen.fillStyle = shine; pen.fill();
@@ -122,50 +135,67 @@ export default {
       pen.fillText(c.id + 1, 0, r * 0.06);
       pen.restore();
     }
+    /** 눕힌 상 위에 글자를 똑바로 쓴다 */
+    function write(text, x, y) { pen.save(); pen.translate(x, y); pen.rotate(-Math.PI / 2); pen.fillText(text, 0, 0); pen.restore(); }
     function draw() {
       const wide = canvas.clientWidth;
       if (!wide) return; // 룰렛에 가려져 있다
       dirty = false;
-      const scale = wide * Math.min(3, devicePixelRatio || 1) / WIDTH;
-      if (canvas.width !== Math.round(WIDTH * scale)) { canvas.width = Math.round(WIDTH * scale); canvas.height = Math.round(FULL * scale); }
-      pen.setTransform(scale, 0, 0, scale, 0, TOP * scale);
+      const scale = wide * Math.min(3, devicePixelRatio || 1) / FULL;
+      if (canvas.width !== Math.round(FULL * scale)) { canvas.width = Math.round(FULL * scale); canvas.height = Math.round(WIDTH * scale); }
+      pen.setTransform(0, scale, -scale, 0, HEIGHT * scale, 0);
       pen.fillStyle = '#0a0916'; pen.fillRect(0, -TOP, WIDTH, TOP);
-      if (wood.naturalWidth) pen.drawImage(wood, 0, 0, WIDTH, HEIGHT); else { pen.fillStyle = '#8a5229'; pen.fillRect(0, 0, WIDTH, HEIGHT); }
+      if (wood.naturalWidth) pen.drawImage(wood, 0, 0, wood.naturalWidth, wood.naturalWidth * HEIGHT / WIDTH, 0, 0, WIDTH, HEIGHT); else { pen.fillStyle = '#8a5229'; pen.fillRect(0, 0, WIDTH, HEIGHT); }
       const near = pen.createLinearGradient(0, 0, 0, 28);
       near.addColorStop(0, '#ff3f6c88'); near.addColorStop(1, '#ff3f6c00');
       pen.fillStyle = near; pen.fillRect(0, 0, WIDTH, 28);
       pen.fillStyle = '#ffd9a0'; pen.fillRect(0, 0, WIDTH, 0.8);
       pen.fillStyle = '#4a2810'; pen.fillRect(0, -2.4, WIDTH, 2.4); // 상의 옆면
-      pen.fillStyle = '#a29ed0'; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.font = '700 4.4px system-ui, sans-serif';
-      pen.fillText('낭떠러지', WIDTH / 2, -TOP / 2 - 1);
+      pen.fillStyle = '#a29ed0'; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.font = '700 6px system-ui, sans-serif';
+      [...'낭떠러지'].forEach((c, i) => write(c, WIDTH / 2 + (i - 1.5) * 8, -TOP / 2 - 1));
       pen.strokeStyle = '#fff9'; pen.lineWidth = 0.7; pen.setLineDash([3, 2.4]);
       pen.beginPath(); pen.moveTo(0, LINE); pen.lineTo(WIDTH, LINE); pen.stroke(); pen.setLineDash([]);
       const cap = stage === 'aim' && mine();
       if (cap && !drag) {
-        pen.fillStyle = '#fff'; pen.font = '700 4.6px system-ui, sans-serif';
-        pen.fillText('뚜껑을 잡고 위로 튕기세요', WIDTH / 2, LINE + 3.8);
+        pen.strokeStyle = '#fff'; pen.lineWidth = 1.3; pen.lineCap = pen.lineJoin = 'round'; // 날릴 방향 화살표
+        for (let i = 0; i < 3; i++) { const y = cap.y - R - 5 - i * 4.5; pen.globalAlpha = 0.9 - i * 0.25; pen.beginPath(); pen.moveTo(cap.x - 3, y + 2.5); pen.lineTo(cap.x, y); pen.lineTo(cap.x + 3, y + 2.5); pen.stroke(); }
+        pen.globalAlpha = 1;
       }
       caps.forEach((c) => drawCap(c));
       for (const c of caps) if (c === cap || (stage === 'over' && losers.includes(c.id))) {
         pen.beginPath(); pen.arc(c.x, c.y, R + 1.6, 0, 7); pen.lineWidth = 1; pen.strokeStyle = c === cap ? '#fff' : '#ff3f6c'; pen.stroke();
       }
       for (const f of falls) { pen.globalAlpha = 1 - f.age / 0.7; drawCap({ ...f, y: f.y - f.age * 12, turn: f.turn + f.age * 8 }, 1 - f.age); pen.globalAlpha = 1; }
+      if (cap && !drag && demo > 0) drawDemo(cap);
+    }
+
+    /** 시범: 손가락이 뚜껑을 누르고, 오른쪽으로 밀다가 떼면 흐릿한 뚜껑이 날아간다 */
+    function drawDemo(cap) {
+      const t = demo % DEMO, push = Math.min(1, Math.max(0, (t - 0.5) / 0.3)) ** 2, fly = Math.min(1, Math.max(0, (t - 0.8) / 0.9));
+      const hand = cap.y - push * 24, gone = Math.max(0, (t - 1.8) / 0.4);
+      if (t > 0.5) { pen.globalAlpha = 0.55 * (1 - gone); drawCap({ ...cap, y: hand - (1 - (1 - fly) ** 2) * 50 }); }
+      const lift = t > 0.8 ? (t - 0.8) * 14 : t < 0.3 ? (0.3 - t) * 14 : 0; // 닿기 전과 뗀 뒤에는 떠 있다
+      pen.globalAlpha = t < 0.3 ? t / 0.3 : Math.max(0, 1 - Math.max(0, t - 0.9) / 0.4);
+      if (!lift) { pen.beginPath(); pen.arc(cap.x, hand, R * 1.35, 0, 7); pen.lineWidth = 1.2; pen.strokeStyle = '#d4ff3f'; pen.stroke(); }
+      pen.font = '17px system-ui, sans-serif'; pen.fillStyle = '#fff';
+      write('👆', cap.x + 9 + lift, hand);
+      pen.globalAlpha = 1;
     }
 
     // ---- 손가락 ----
-    const spot = (e) => { const box = canvas.getBoundingClientRect(), k = WIDTH / box.width; return { x: (e.clientX - box.left) * k, y: (e.clientY - box.top) * k - TOP, t: e.timeStamp }; };
+    const spot = (e) => { const box = canvas.getBoundingClientRect(), k = FULL / box.width; return { x: (e.clientY - box.top) * k, y: HEIGHT - (e.clientX - box.left) * k, t: e.timeStamp }; };
     /** 손을 떼기 직전 0.08초 동안의 빠르기 */
     function release(e) {
       if (!drag || e.pointerId !== drag.id) return;
       const end = drag.path[drag.path.length - 1], recent = drag.path.filter((p) => end.t - p.t <= 80), first = recent[0];
       const long = (end.t - first.t) / 1000, stale = e.timeStamp - end.t > 90; // 멈췄다가 뗀 것
-      if (long <= 0 || stale) { drag = null; dirty = true; return; }
+      if (long <= 0 || stale) return failed();
       shoot((end.x - first.x) / long, (end.y - first.y) / long);
     }
     canvas.onpointerdown = (e) => {
       if (stage !== 'aim' || drag || e.button) return;
       const p = spot(e), cap = mine();
-      if (Math.hypot(p.x - cap.x, p.y - cap.y) > R * 2.2) return;
+      if (p.y < LINE - 6 && Math.hypot(p.x - cap.x, p.y - cap.y) > R * 2.2) return; // 출발선 안쪽은 어디를 잡아도 된다
       sound.unlock();
       drag = { id: e.pointerId, dx: cap.x - p.x, dy: cap.y - p.y, path: [p] };
       dirty = true;
@@ -181,13 +211,13 @@ export default {
       if (p.y + drag.dy < LINE - 12) release(e); // 손으로 끝까지 밀고 가지 못한다
     };
     canvas.onpointerup = release;
-    canvas.onpointercancel = () => { drag = null; dirty = true; };
+    canvas.onpointercancel = () => { if (drag) failed(); };
     const resized = () => { dirty = true; };
     const watch = new ResizeObserver(resized);
 
     root.append(h('h1', {}, '병뚜껑 컬링'),
       h('p', { class: 'muted' }, '상 끝에 가깝게 세우세요. 떨어지면 당첨! 남의 뚜껑을 쳐서 떨어뜨려도 돼요.'),
-      info, penalty, canvas, again);
+      info, penalty, canvas, how, again);
     watch.observe(canvas);
     const old = keep.load();
     reset();

@@ -462,12 +462,14 @@ export function judgeColor(list, answer, trap, trapName) {
 }
 
 // ---- 병뚜껑 컬링 ---- 길이는 cm 로 친다. y = 0 이 상의 끝(낭떠러지)이고 아래로 갈수록 커진다
-export const CURL = { WIDTH: 100, HEIGHT: 142, LINE: 116, R: 6.2, FRICTION: 160 };
-/** 손가락 빠르기(cm/초)를 뚜껑의 처음 빠르기로 바꾼다. 가는 거리가 손가락 빠르기에 비례한다. 너무 약하거나 아래로 튕기면 null */
+// y 는 낭떠러지까지 남은 거리. 화면에는 옆으로 눕혀 그려서 y 가 줄면 오른쪽으로 간다.
+// START 는 휴대폰 왼쪽 가장자리(밀면 뒤로가기)에 손이 닿지 않게 안쪽으로 들여놓은 출발 자리다.
+export const CURL = { WIDTH: 120, HEIGHT: 124, LINE: 90, START: 104, R: 6.2, FRICTION: 160 };
+/** 손가락 빠르기(cm/초)를 뚜껑의 처음 빠르기로 바꾼다. 가는 거리가 손가락 빠르기에 비례한다. 너무 약하거나 낭떠러지 쪽이 아니면 null */
 export function launchSpeed(vx, vy) {
   const speed = Math.hypot(vx, vy);
-  if (speed < 40 || vy > -speed * 0.3) return null;
-  const v = Math.sqrt(2 * CURL.FRICTION * Math.min(260, speed * 0.2));
+  if (speed < 55 || vy > -speed * 0.3) return null;
+  const v = Math.sqrt(2 * CURL.FRICTION * Math.min(260, speed * 0.115));
   return [vx / speed * v, vy / speed * v];
 }
 /** 뚜껑들을 dt 초만큼 움직인다. hit: 가장 세게 부딪친 빠르기, fell: 이번에 떨어진 뚜껑 */

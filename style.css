@@ -303,9 +303,10 @@ html { overflow-x: clip; }
 .marble-edit { display: flex; align-items: center; gap: 10px; } .marble-edit span { flex: 0 0 96px; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .cube, .pawn { transition: none; } .cell:not(:disabled) { animation: none; } }
 
+.curl-how { text-align: center; word-break: keep-all; font-size: 18px; margin: 0; } .curl-how small { display: block; margin-top: 4px; color: #bdb9dd; font-size: 15px; }
 .curl-info { min-height: 32px; } .curl-info small, .turn .many { display: block; } .curl-info small { color: #bdb9dd; font-size: 15px; }
 .result-line.many { font-size: 28px; line-height: 1.25; word-break: keep-all; }
-.curl-table { display: block; align-self: center; width: min(100%, max(240px, calc((100dvh - 250px) / 1.58))); aspect-ratio: 100 / 158; border-radius: 18px; touch-action: none; flex-shrink: 0; }
+.curl-table { display: block; align-self: center; width: min(100%, max(240px, calc((100dvh - 310px) * 1.15))); aspect-ratio: 138 / 120; border-radius: 18px; touch-action: none; flex-shrink: 0; }
 .shell-table { position: relative; height: 250px; border-radius: 24px; background: linear-gradient(#0000 52%, #0006), url('img/table.jpg') center / cover; overflow: hidden; flex-shrink: 0; touch-action: manipulation; }
 .shell { position: absolute; bottom: 22px; width: min(28%, calc(92% / var(--n))); padding: 0; background: none; transform: translateX(-50%); z-index: 1; -webkit-tap-highlight-color: transparent; }
 .shell img { display: block; width: 100%; pointer-events: none; filter: drop-shadow(0 7px 5px #0008); }
