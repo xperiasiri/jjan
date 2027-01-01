@@ -1,4 +1,4 @@
-import { h, art, button, store, sound, createVoice, playerStepper, voiceLog } from './core.js';
+import { h, art, button, store, sound, nextRandom, createVoice, playerStepper, voiceLog } from './core.js';
 import { headCount } from './logic.js';
 import liar from './games/liar.js';
 import apt from './games/apt.js';
@@ -39,6 +39,7 @@ const HOME_HINT = '게임 이름이나 “여섯 명”을 말하세요. “랜�
 const view = document.getElementById('view');
 const wheelView = document.getElementById('wheel-view');
 const back = document.getElementById('back');
+const dice = document.getElementById('dice');
 const voiceButton = document.getElementById('voice');
 const voiceBox = document.getElementById('voice-box');
 const hintEl = document.getElementById('voice-hint');
@@ -76,7 +77,8 @@ document.addEventListener('visibilitychange', () => {
 function showHeader() {
   const game = ALL.find((g) => g.id === screen);
   back.hidden = screen === 'home' && !wheelOpen;
-  back.textContent = wheelOpen && screen !== 'home' ? '← 하던 게임으로' : '← 게임 목록';
+  back.textContent = wheelOpen && screen !== 'home' ? '← 하던 게임' : '← 목록';
+  dice.hidden = !game || !!wheelOpen;
   hintEl.textContent = wheelOpen ? wheel.hint + ', “돌아가기”' : game ? game.hint + ', “벌칙 룰렛”' : screen === 'settings' ? '“게임 목록”' : HOME_HINT;
 }
 
@@ -129,6 +131,7 @@ const route = () => {
 };
 const go = (id) => { location.hash = id === 'home' ? '' : id; };
 window.addEventListener('hashchange', route);
+dice.onclick = nextRandom;
 back.onclick = () => (wheelOpen ? history.back() : go('home'));
 
 function home() {
@@ -149,7 +152,14 @@ function home() {
 
 /** 게임 하나를 뽑아 바로 연다. 방금 뽑은 게임은 연달아 나오지 않는다. 뺀 게임만 저장해서 새로 생긴 게임은 저절로 들어온다 */
 let lastPick = '', rollNext = false;
-document.addEventListener('random-next', () => { rollNext = true; go('home'); });
+document.addEventListener('random-next', () => {
+  sound.hush();
+  rollNext = true;
+  if (screen !== 'home') return go('home');
+  // 목록에서 연 룰렛은 주소가 안 바뀌므로 직접 닫고 다시 그린다
+  if (wheelOpen) history.back();
+  open('home');
+});
 function randomBox() {
   let off = store.get('random-off', []);
   const inside = () => ALL.filter((g) => !off.includes(g.id));
@@ -292,10 +302,12 @@ function onSpeech(list) {
   const has = (...words) => list.some((x) => words.some((w) => x.replace(/\s/g, '').includes(w)));
   heardEl.textContent = '들은 말: ' + said;
   if (wheelOpen) {
+    if (has('랜덤게임')) return nextRandom();
     if (has('돌아가기', '뒤로가기', '게임으로')) return history.back();
     return wheelOpen.command({ list, said, text, has });
   }
   if (has('룰렛') && !has('손가락룰렛')) return openWheel();
+  if (screen !== 'home' && has('랜덤게임')) return nextRandom();
   if (has('게임목록', '홈으로', '뒤로가기')) return go('home');
   if (screen === 'home') {
     if (has('설정')) return go('settings');

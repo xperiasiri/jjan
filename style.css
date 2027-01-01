@@ -12,7 +12,7 @@ button, input { font: inherit; }
 button { cursor: pointer; border: 0; min-height: 48px; color: inherit; }
 button:disabled { opacity: .5; cursor: default; }
 
-.top { display: flex; gap: 8px; } .top .pill { padding: 0 14px; white-space: nowrap; } #keyboard { margin-left: auto; } .top .voice { margin-left: 0; }
+.top { display: flex; gap: 6px; } .top .pill { padding: 0 11px; font-size: 15px; white-space: nowrap; } #keyboard { margin-left: auto; } .after { display: contents; } .top .voice { margin-left: 0; }
 .pill { background: #2a274a; border-radius: 24px; padding: 0 18px; }
 .voice { margin-left: auto; background: #d4ff3f; color: #15132b; font-weight: 700; }
 .voice.on { background: #c4232f; color: #fff; }

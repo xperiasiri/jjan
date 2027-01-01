@@ -1,4 +1,4 @@
-import { h, button, sound, store, players } from '../core.js';
+import { h, button, randomButton, sound, store, players } from '../core.js';
 import { penaltyList, LENGTH } from '../penalties.js';
 import { pickShare, spinPlan, whoSlots, penaltySlots, seats, seatName, readNo } from '../logic.js';
 
@@ -149,7 +149,7 @@ export default {
         return panel.replaceChildren(
           h('div', { class: 'card center reveal', role: 'status' }, h('b', { class: 'accent' }, seatName(who[result.a])), ' → ', h('b', { class: 'red-text' }, penalty.items[result.b])),
           h('p', { class: 'muted center' }, '방금 걸린 벌칙을 계속 둘까요?'),
-          h('div', { class: 'row' }, button('유지', keep, 'dark'), button('변경', edit, 'red')));
+          h('div', { class: 'row' }, button('유지', keep, 'dark'), button('변경', edit, 'red')), randomButton());
       }
       if (mode === 'edit') {
         const input = h('input', { class: 'text', 'aria-label': '새 벌칙', maxlength: LENGTH, placeholder: '새 벌칙 입력' });
@@ -158,7 +158,7 @@ export default {
       }
       ready();
       panel.replaceChildren(
-        spinButton,
+        spinButton, randomButton(),
         h('h2', {}, '공개 순서'), orderPicker(),
         h('h2', {}, '본인이 걸릴 확률'), ...oddsPicker(),
         h('h2', {}, '벌칙'), penalty.el);

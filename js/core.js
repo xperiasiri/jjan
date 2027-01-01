@@ -350,9 +350,12 @@ export function playerStepper() {
   return { el, set };
 }
 export const art = (name, size = 150) => h('img', { class: 'art', src: `img/${name}.jpg`, alt: '', width: size, height: size });
-/** 벌칙자가 나온 화면에 붙이는 버튼. app.js 가 룰렛을 열고, 닫으면 하던 게임으로 돌아온다 */
+/** 어디서든 다음 게임을 바로 뽑는 버튼. app.js 가 받아서 랜덤 게임을 돌린다 */
+export const nextRandom = () => document.dispatchEvent(new Event('random-next'));
+export const randomButton = () => button('🎲 다음 랜덤 게임', nextRandom, 'dark');
+/** 벌칙자가 나온 화면에 붙이는 버튼 둘. 벌칙 룰렛은 닫으면 하던 게임으로 돌아온다 */
 export const penaltyButton = (hidden = false) => {
-  const el = button('벌칙 룰렛 돌리기', () => document.dispatchEvent(new Event('open-wheel')), 'purple');
+  const el = h('div', { class: 'after' }, button('벌칙 룰렛 돌리기', () => document.dispatchEvent(new Event('open-wheel')), 'purple'), randomButton());
   el.hidden = hidden;
   return el;
 };

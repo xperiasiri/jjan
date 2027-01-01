@@ -1,4 +1,4 @@
-import { h, button, penaltyButton, sound, keeper } from './core.js';
+import { h, button, penaltyButton, randomButton, sound, keeper } from './core.js';
 
 const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
 export const names = (ids) => ids.map((i) => i + 1 + '번').join(', ');
@@ -55,7 +55,7 @@ export function secretGame(root, { id, title, guide, size, options, state, load,
     info.replaceChildren(h('span', { class: 'result-line ' + (losers.length ? 'red-text' : 'accent') + (losers.length > 2 ? ' many' : '') }, end.title || (losers.length === picks.length ? '전원 당첨!' : `${names(losers)} 당첨!`)), h('p', { class: 'muted' }, note));
     if (losers.length) { sound.buzz(); navigator.vibrate?.([120, 60, 300]); } else { sound.beep(880, 0, 0.12); sound.beep(1320, 0.12, 0.3); }
     stage = 'over'; keep.clear();
-    foot.append(...[losers.length && penaltyButton(), button('한 판 더', start, 'lime'), button('설정 바꾸기', setup, 'dark')].filter(Boolean));
+    foot.append(...[losers.length ? penaltyButton() : randomButton(), button('한 판 더', start, 'lime'), button('설정 바꾸기', setup, 'dark')].filter(Boolean));
     window.scrollTo(0, 0);
   }
 

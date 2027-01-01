@@ -1,4 +1,4 @@
-import { h, button, sound, players, keeper } from '../core.js';
+import { h, button, randomButton, sound, players, keeper } from '../core.js';
 import { DROP, dropSlots, dropPins, dropBall } from '../logic.js';
 import { penaltyList } from '../penalties.js';
 
@@ -101,7 +101,7 @@ export default {
     const watch = new ResizeObserver(() => draw());
 
     root.append(h('h1', {}, '구슬 떨구기'), h('p', { class: 'muted' }, '구슬이 핀에 튕기다 들어간 칸대로 해요. 어디로 갈지는 아무도 몰라요!'),
-      info, h('div', { class: 'drop' }, canvas, row), go, edit, list.el);
+      info, h('div', { class: 'drop' }, canvas, row), go, edit, randomButton(), list.el);
     const old = keep.load();
     if (old) turn = old.turn;
     watch.observe(canvas);

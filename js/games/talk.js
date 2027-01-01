@@ -1,4 +1,4 @@
-import { h, art, button, penaltyButton, sound, players, keeper } from '../core.js';
+import { h, art, button, penaltyButton, randomButton, nextRandom, sound, players, keeper } from '../core.js';
 import { rand, shuffle } from '../logic.js';
 import { TALKS } from '../talks.js';
 import { drawQuestion } from '../questions.js';
@@ -40,15 +40,14 @@ const talkGame = ({ id, name, count, seats, fixed, draw }) => ({
       deal = draw(players(), { rand, any, mix: shuffle, question: () => drawQuestion() || '오늘 제일 웃긴 사람' });
       keep.save({ id, deal }); show(); tell();
     }
-    const next = () => document.dispatchEvent(new Event('random-next'));
     root.append(h('div', { class: 'talk-head' }, art('talk', 92), title), facts, big, how,
       button(count ? '🔊 3, 2, 1 시작!' : '🔊 다시 듣기', tell, 'lime'),
       ...[!count && !fixed && button(seats ? '자리 다시 섞기' : '조건 다시 뽑기', fresh, 'dark')].filter(Boolean),
-      ...[!seats && penaltyButton()].filter(Boolean), button('🎲 다음 랜덤 게임', next, 'dark'));
+      seats ? randomButton() : penaltyButton());
     const old = keep.load();
     if (old?.id === id) { deal = old.deal; show(); } else fresh();
     return {
-      command({ has }) { if (has('다음게임', '랜덤')) next(); else if (has('다시듣기', '다시')) tell(); else if (has('다시뽑')) fresh(); },
+      command({ has }) { if (has('다음게임', '랜덤')) nextRandom(); else if (has('다시듣기', '다시')) tell(); else if (has('다시뽑')) fresh(); },
       unmount() { job++; sound.hush(); }
     };
   }

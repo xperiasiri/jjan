@@ -1,4 +1,4 @@
-import { h, button, penaltyButton, sound, players, store, keeper } from '../core.js';
+import { h, button, penaltyButton, randomButton, sound, players, store, keeper } from '../core.js';
 import { rand, runRace } from '../logic.js';
 
 // 순서는 img/cups.jpg, img/cupssad.jpg 의 칸 순서(가로 4 × 세로 3)와 같다
@@ -113,7 +113,7 @@ export default {
         h('div', { class: 'card center bad' }, h('div', { class: 'big-cup' }, cup(last, true)),
           h('div', { class: 'huge', role: 'status' }, `${CUPS[last]} 꼴찌!`),
           rule === 'winner' && h('p', {}, `1등은 ${CUPS[first]}! 벌칙을 정해 주세요.`)),
-        rule === 'last' && penaltyButton(),
+        rule === 'last' ? penaltyButton() : randomButton(),
         h('ol', { class: 'ranks' }, order.map((i) => h('li', {}, cup(i, i === last), CUPS[i]))),
         button('한 판 더', again, 'lime')].filter(Boolean));
       window.scrollTo(0, 0);

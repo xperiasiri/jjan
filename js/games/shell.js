@@ -1,4 +1,4 @@
-import { h, button, penaltyButton, sound, players, store, keeper } from '../core.js';
+import { h, button, penaltyButton, randomButton, sound, players, store, keeper } from '../core.js';
 import { rand, shuffle, shellRound, shellPlan, shellEnd, readNo } from '../logic.js';
 
 const LEVELS = [['normal', '보통'], ['hard', '어려움'], ['hell', '지옥']];
@@ -192,7 +192,7 @@ export default {
       else info.replaceChildren(h('span', { class: 'result-line accent' }, '전원 정답!'), h('p', { class: 'muted' }, '아무도 안 마셔요. 다음 판은 더 어려워요.'));
       stage = 'over'; round++;
       keep.save({ stage: 'setup', level, round });
-      foot.append(...[losers.length && penaltyButton(), button(nextLabel(), play, 'lime'), button('처음부터 다시', restart, 'dark')].filter(Boolean));
+      foot.append(...[losers.length ? penaltyButton() : randomButton(), button(nextLabel(), play, 'lime'), button('처음부터 다시', restart, 'dark')].filter(Boolean));
     }
 
     const old = keep.load();
