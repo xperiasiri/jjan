@@ -531,22 +531,31 @@ export function curlLosers(order, caps) {
 }
 
 // ---- 야바위 ----
-export const SHELL_SPEED = { slow: 620, normal: 450, fast: 320 };
+export const SHELL_SPEED = { normal: 270, hard: 200, hell: 150 };
+// 한 번에 일어나는 일의 비율: 두 쌍이 함께 / 세 잔이 돌기 / 바꾸는 척. 나머지는 한 쌍만 바꾼다
+const SHELL_TRICKS = { normal: [0.35, 0.15, 0], hard: [0.4, 0.25, 0.1], hell: [0.4, 0.3, 0.15] };
 /** 이번 판의 잔 수, 섞는 횟수, 한 번 섞는 시간(ms) */
 export const shellRound = (round, level) => ({
-  cups: round < 4 ? 3 : 4,
-  times: Math.min(16, 5 + round),
-  ms: Math.max(170, Math.round(SHELL_SPEED[level] * 0.86 ** (round - 1)))
+  cups: level === 'hell' || round > 2 ? 5 : 4,
+  times: Math.min(22, 9 + 2 * round),
+  ms: Math.max(100, Math.round(SHELL_SPEED[level] * 0.9 ** (round - 1))),
+  tricks: SHELL_TRICKS[level]
 });
-/** 자리를 맞바꿀 짝들. 방금 바꾼 짝을 바로 되돌리지 않는다 */
-export function shellPlan(cups, times) {
+/** 섞는 순서. moves 는 [원래 자리, 옮길 자리] 들이고 fake 면 가다가 되돌아온다. 구슬(first)이 가만히 있으면 쉬우니 자주 움직이게 한다 */
+export function shellPlan({ cups, times, tricks }, first) {
   const plan = [];
+  let ball = first, last = '';
   while (plan.length < times) {
-    const [a, b] = shuffle(Array.from({ length: cups }, (_, i) => i)), last = plan[plan.length - 1];
-    if (last && last.includes(a) && last.includes(b)) continue;
-    plan.push([a, b]);
+    const row = shuffle(Array.from({ length: cups }, (_, i) => i)), dice = Math.random(), [two, three, fake] = tricks;
+    const [a, b, c, d] = row;
+    const moves = dice < two ? [[a, b], [b, a], [c, d], [d, c]] : dice < two + three ? [[a, b], [b, c], [c, a]] : [[a, b], [b, a]];
+    const step = { moves, fake: dice > 1 - fake }, now = moves.map((m) => m.join('>')).sort().join();
+    if (now === last) continue; // 방금 한 것을 바로 되돌리지 않는다
+    if (Math.random() < 0.6 && !moves.some((m) => m[0] === ball)) continue;
+    plan.push(step); last = now;
+    ball = shellEnd(ball, [step]);
   }
   return plan;
 }
 /** 처음에 slot 자리에 있던 것이 다 섞은 뒤 어느 자리에 있나 */
-export const shellEnd = (slot, plan) => plan.reduce((s, [a, b]) => (s === a ? b : s === b ? a : s), slot);
+export const shellEnd = (slot, plan) => plan.reduce((s, { moves, fake }) => (fake ? s : moves.find((m) => m[0] === s)?.[1] ?? s), slot);

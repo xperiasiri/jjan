@@ -1,7 +1,7 @@
 import { h, button, penaltyButton, sound, players, store, keeper } from '../core.js';
 import { rand, shuffle, shellRound, shellPlan, shellEnd } from '../logic.js';
 
-const LEVELS = [['slow', '느림'], ['normal', '보통'], ['fast', '빠름']];
+const LEVELS = [['normal', '보통'], ['hard', '어려움'], ['hell', '지옥']];
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 export default {
@@ -9,7 +9,7 @@ export default {
   hint: '“시작”, “다음 판”',
   mount(root) {
     const keep = keeper('shell');
-    let level = store.get('shell-level', 'normal'), round = 1, ball = 0, count = 3, picks = [], stage = '', job = 0, pickedAt = 0;
+    let level = store.get('shell-hard', 'normal'), round = 1, ball = 0, count = 3, picks = [], stage = '', job = 0, pickedAt = 0;
     const show = (name, ...nodes) => { stage = name; root.replaceChildren(h('h1', {}, '야바위'), ...nodes.filter(Boolean)); window.scrollTo(0, 0); };
     const names = (ids) => ids.map((i) => i + 1 + '번').join(', ');
 
@@ -38,7 +38,7 @@ export default {
         guide.el,
         start && h('div', { class: 'row' }, LEVELS.map(([id, label]) => h('button', {
           class: 'btn choice' + (id === level ? ' on' : ''), type: 'button', 'aria-pressed': String(id === level),
-          onclick: () => { level = id; store.set('shell-level', id); setup(); }
+          onclick: () => { level = id; store.set('shell-hard', id); setup(); }
         }, label))),
         button(start ? '시작!' : `${round}번째 판 시작!`, play, 'lime tall'),
         !start && button('처음부터 다시', restart, 'dark'));
@@ -46,11 +46,11 @@ export default {
     function restart() { keep.clear(); round = 1; setup(); }
 
     async function play() {
-      const mine = ++job, { cups: n, times, ms } = shellRound(round, level), plan = shellPlan(n, times);
+      const mine = ++job, shape = shellRound(round, level), { cups: n, ms } = shape;
       sound.unlock();
       count = n; picks = [];
       keep.save({ stage: 'setup', level, round }); // 섞는 중에 나가면 이번 판을 처음부터 다시 한다
-      const first = rand(0, n - 1), t = table(), at = t.cups.map((_, i) => i);
+      const first = rand(0, n - 1), plan = shellPlan(shape, first), t = table(), at = t.cups.map((_, i) => i);
       const info = h('p', { class: 'turn', role: 'status' }, '구슬을 잘 보세요!');
       show('play', h('p', { class: 'muted center' }, `${round}번째 판`), info, t.el);
       const off = () => mine !== job;
@@ -65,20 +65,19 @@ export default {
       sound.beep(300, 0, 0.08, 'triangle');
       await wait(450); if (off()) return;
       info.textContent = '섞는 중…';
-      for (const [a, b] of plan) {
-        const i = at.indexOf(a), j = at.indexOf(b), gap = (b - a) * t.el.clientWidth / n;
+      for (const { moves, fake } of plan) {
         sound.beep(260 + rand(0, 160), 0, 0.05, 'triangle');
-        // 하나는 앞으로, 하나는 뒤로 지나간다
-        const move = (cup, dx, front) => {
+        const wide = t.el.clientWidth / n, cups = moves.map(([from]) => t.cups[at.indexOf(from)]);
+        // 엇갈릴 때 하나는 앞으로, 하나는 뒤로 지나간다
+        await Promise.all(moves.map(([from, to], i) => {
+          const cup = cups[i], front = i % 2 === 0, dx = (to - from) * wide, part = fake ? 0.4 : 0.5;
           cup.style.zIndex = front ? 2 : 0;
           return cup.animate([{ transform: 'translateX(-50%)' },
-            { transform: `translateX(calc(-50% + ${dx / 2}px)) translateY(${front ? 16 : -16}%) scale(${front ? 1.12 : 0.88})` },
-            { transform: `translateX(calc(-50% + ${dx}px))` }], { duration: ms, easing: 'ease-in-out' }).finished.catch(() => {});
-        };
-        await Promise.all([move(t.cups[i], gap, true), move(t.cups[j], -gap, false)]);
+            { transform: `translateX(calc(-50% + ${dx * part}px)) translateY(${front ? 16 : -16}%) scale(${front ? 1.12 : 0.88})` },
+            { transform: `translateX(calc(-50% + ${fake ? 0 : dx}px))` }], { duration: ms, easing: 'ease-in-out' }).finished.catch(() => {});
+        }));
         if (off()) return;
-        at[i] = b; at[j] = a;
-        t.place(t.cups[i], b); t.place(t.cups[j], a);
+        if (!fake) moves.forEach(([, to], i) => { at[t.cups.indexOf(cups[i])] = to; t.place(cups[i], to); });
       }
       ball = shellEnd(first, plan);
       sound.beep(880, 0, 0.12); sound.beep(1175, 0.12, 0.2);
@@ -142,11 +141,11 @@ export default {
       else info.replaceChildren(h('span', { class: 'result-line accent' }, '전원 정답!'), h('p', { class: 'muted' }, '아무도 안 마셔요. 다음 판은 더 어려워요.'));
       stage = 'over'; round++;
       keep.save({ stage: 'setup', level, round });
-      foot.append(...[losers.length && penaltyButton(), button(`다음 판 (더 빠르게${round === 4 ? ', 잔 4개' : ''})`, play, 'lime'), button('처음부터 다시', restart, 'dark')].filter(Boolean));
+      foot.append(...[losers.length && penaltyButton(), button(`다음 판 (더 빠르게${shellRound(round, level).cups > count ? ', 잔 5개' : ''})`, play, 'lime'), button('처음부터 다시', restart, 'dark')].filter(Boolean));
     }
 
     const old = keep.load();
-    if (old) ({ level, round } = old);
+    if (old) { round = old.round; if (LEVELS.some(([id]) => id === old.level)) level = old.level; }
     if (old?.stage === 'pick') {
       ({ ball, count, picks } = old);
       if (picks.length < players()) pass(); else show('open', h('p', { class: 'turn push' }, '모두 골랐어요!'), button('잔 열기', reveal, 'lime tall'));

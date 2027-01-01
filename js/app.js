@@ -159,25 +159,12 @@ function settings() {
   const status = h('p', { class: 'muted', role: 'status' }, window.Notification?.permission === 'granted' ? '알림이 켜져 있어요.' : '');
   const version = h('p', { class: 'muted', role: 'status' }, '지금 버전 ' + VERSION);
   view.append(h('h1', {}, '설정'), h('h2', {}, '게임 순서'), list,
-    voicePicker(),
     voiceReport(),
     h('h2', {}, '새 게임 알림'),
     h('p', { class: 'muted' }, '새 버전이 올라오면 앱 위쪽에 업데이트 버튼이 떠요. 앱을 닫아 둔 동안의 알림은 휴대폰 상황에 따라 늦거나 안 올 수 있어요.'),
     button('알림 켜기', async () => { status.textContent = await enableAlerts(); }, 'lime'),
     status,
     h('h2', {}, '업데이트'), version, button('업데이트 확인', () => updateNow((text) => { version.textContent = text; }), 'dark'));
-}
-
-function voicePicker() {
-  const buttons = [['basic', '기본'], ['male', '남자']].map(([id, name]) => {
-    const b = button(name, () => { store.set('voice', id); draw(); sound.unlock(); sound.hush(); sound.say('8층!'); }, 'choice');
-    b.dataset.id = id;
-    return b;
-  });
-  const draw = () => buttons.forEach((b) => { const on = b.dataset.id === store.get('voice', 'basic'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-  draw();
-  return h('div', {}, h('h2', {}, '읽어 주는 목소리'), h('div', { class: 'row' }, buttons),
-    h('p', { class: 'muted' }, '남자 목소리는 AI(Supertonic 3)로 만들었어요. 직접 적은 벌칙은 읽지 않고 화면에만 보여 줘요.'));
 }
 
 /** 음성인식이 안 될 때 무엇이 들렸는지 복사한다 */

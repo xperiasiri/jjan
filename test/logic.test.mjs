@@ -243,7 +243,7 @@ test('초성게임: 숫자나 비슷한 소리로 적힌 말', () => {
 });
 
 test('주루마블: 판과 이동', async () => {
-  const { SIZE, LEVELS, CARDS, squares, cellAt, walk } = await import('../js/marble.js');
+  const { SIZE, squares, cellAt, walk } = await import('../js/marble.js');
   assert.equal(new Set(Array.from({ length: SIZE }, (_, i) => cellAt(i).join())).size, SIZE);
   for (let i = 0; i < SIZE; i++) { const [a, b] = cellAt(i), [c, d] = cellAt((i + 1) % SIZE); assert.equal(Math.abs(a - c) + Math.abs(b - d), 1); }
   assert.deepEqual(walk(18, 4), { path: [19, 0, 1, 2], lap: true });
@@ -251,17 +251,6 @@ test('주루마블: 판과 이동', async () => {
   assert.equal(squares('normal', { 0: '안 바뀜', 1: '노래' })[1].name, '노래');
   assert.equal(squares('normal', { 0: '안 바뀜' })[0].name, '출발');
   assert.equal(squares()[5].kind, 'island'); assert.equal(squares()[10].kind, 'store');
-  // 남자 목소리에 빠진 말이 없다
-  const { clipsFor } = await import('../js/clips.js');
-  for (const level of Object.keys(LEVELS)) for (const s of squares(level)) assert.ok(clipsFor(s.name + '!').length, s.name);
-  for (const c of CARDS) assert.ok(clipsFor(c.name).length, c.name);
-  for (let n = 1; n <= 24; n++) assert.ok(clipsFor(n + '층!').length);
-  for (let n = 1; n <= 12; n++) assert.ok(clipsFor(n + '번 당첨').length);
-  for (const s of seats(12)) assert.equal(clipsFor(seatName(s) + ', 원샷')?.length, 2, s);
-  for (const w of ['업', '다운']) assert.equal(clipsFor(w)[0][2], 1);
-  // 없는 말은 빼고 있는 것만 읽는다
-  assert.equal(clipsFor('본인, 직접 적은 벌칙').length, 1);
-  assert.deepEqual(clipsFor('직접 적은 벌칙'), []);
 });
 
 test('여러 사람이 빠르게 이어서 말한 답을 순서대로 읽는다', () => {
@@ -339,13 +328,21 @@ test('컬링: 떼는 순간 느려져도 가장 빨랐던 빠르기로 날린다
 });
 
 test('야바위: 섞은 뒤 구슬 자리와 난이도', () => {
-  for (let round = 1; round <= 12; round++) for (const level of ['slow', 'normal', 'fast']) {
-    const { cups, times, ms } = shellRound(round, level), plan = shellPlan(cups, times);
-    assert.equal(cups, round < 4 ? 3 : 4);
-    assert.ok(ms >= 170 && plan.length === times);
-    plan.forEach(([a, b], i) => { assert.notEqual(a, b); if (i) assert.notDeepEqual([a, b].sort(), [...plan[i - 1]].sort()); });
-    const row = Array.from({ length: cups }, (_, i) => i);
-    for (const [a, b] of plan) [row[a], row[b]] = [row[b], row[a]];
+  for (let round = 1; round <= 12; round++) for (const level of ['normal', 'hard', 'hell']) for (let first = 0; first < 4; first++) {
+    const info = shellRound(round, level), { cups, times, ms } = info, plan = shellPlan(info, first);
+    assert.ok(cups >= 4 && cups <= 5 && ms >= 100 && plan.length === times);
+    let row = Array.from({ length: cups }, (_, i) => i);
+    for (const { moves, fake } of plan) {
+      const from = moves.map((m) => m[0]), to = moves.map((m) => m[1]);
+      assert.deepEqual([...from].sort(), [...to].sort()); // 빈자리나 겹치는 잔이 없다
+      assert.ok(new Set(from).size === from.length && moves.every(([a, b]) => a !== b));
+      if (!fake) { const next = [...row]; for (const [a, b] of moves) next[b] = row[a]; row = next; }
+    }
     for (let s = 0; s < cups; s++) assert.equal(row[shellEnd(s, plan)], s);
   }
+  // 어려울수록 빠르고, 구슬은 자주 움직인다
+  assert.ok(shellRound(1, 'hell').ms < shellRound(1, 'hard').ms && shellRound(1, 'hard').ms < shellRound(1, 'normal').ms);
+  let moved = 0;
+  for (let n = 0; n < 200; n++) { const plan = shellPlan(shellRound(1, 'normal'), 1); let at = 1; for (const step of plan) { const next = shellEnd(at, [step]); if (next !== at) moved++; at = next; } }
+  assert.ok(moved / 200 / shellRound(1, 'normal').times > 0.55);
 });
