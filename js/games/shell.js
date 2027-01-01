@@ -2,14 +2,15 @@ import { h, button, penaltyButton, sound, players, store, keeper } from '../core
 import { rand, shuffle, shellRound, shellPlan, shellEnd } from '../logic.js';
 
 const LEVELS = [['normal', '보통'], ['hard', '어려움'], ['hell', '지옥']];
+const WAYS = [['open', '바로 정답 보기', '각자 번호를 말한 뒤 잔을 열어요'], ['secret', '한 명씩 몰래 고르기', '폰을 돌리며 잔을 눌러요']];
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 export default {
   id: 'shell', name: '야바위', desc: '구슬은 어느 잔에?', color: '#62e6b0',
-  hint: '“시작”, “다음 판”',
+  hint: '“시작”, “정답 보기”, “다음 판”',
   mount(root) {
     const keep = keeper('shell');
-    let level = store.get('shell-hard', 'normal'), round = 1, ball = 0, count = 3, picks = [], stage = '', job = 0, pickedAt = 0;
+    let way = store.get('shell-way', 'open'), level = store.get('shell-hard', 'normal'), round = 1, ball = 0, count = 3, picks = [], stage = '', job = 0, pickedAt = 0, open = () => {};
     const show = (name, ...nodes) => { stage = name; root.replaceChildren(h('h1', {}, '야바위'), ...nodes.filter(Boolean)); window.scrollTo(0, 0); };
     const names = (ids) => ids.map((i) => i + 1 + '번').join(', ');
 
@@ -21,6 +22,23 @@ export default {
       cups.forEach(place);
       return { cups, bead, place, el: h('div', { class: 'shell-table', style: `--n:${count}` }, bead, cups) };
     }
+    /**
+     * 식탁에 눕혀 놓고 다 같이 보는 큰 가로 화면. 세로로 든 폰에서는 통째로 90도 돌려 그린다.
+     * 글과 잔 번호는 맞은편에서도 읽히게 위아래 두 방향으로 적는다
+     */
+    function wide(t, name) {
+      const near = h('div', { class: 'shell-say', role: 'status' }), far = h('div', { class: 'shell-say far', 'aria-hidden': 'true' }), foot = h('div', { class: 'shell-foot' });
+      const numbers = ['', ' far'].map((side) => h('div', { class: 'shell-numbers' + side, style: `--n:${count}`, hidden: true }, Array.from({ length: count }, (_, i) => h('b', {}, i + 1))));
+      t.el.append(...numbers);
+      show(name, h('div', { class: 'shell-wide' }, h('div', { class: 'shell-stage' }, far, t.el, near, foot)));
+      return {
+        say: (text, cls = '') => { near.textContent = far.textContent = text; near.className = 'shell-say ' + cls; far.className = 'shell-say far ' + cls; },
+        number: () => numbers.forEach((n) => { n.hidden = false; }),
+        mark: (slot) => numbers.forEach((n) => n.children[slot].classList.add('on')),
+        foot: (...nodes) => foot.replaceChildren(...nodes)
+      };
+    }
+    const quit = () => button('그만하기', () => { keep.clear(); round = 1; setup(); }, 'dark');
     /** 잔을 들어 올리거나 내린다 */
     function lift(cup, up, ms = 350) {
       const high = 'translateY(-78%) rotate(-10deg)';
@@ -33,9 +51,14 @@ export default {
       const start = round === 1;
       const guide = table();
       show('setup',
-        h('p', { class: 'muted' }, '폰을 가운데 두고 다 같이 보세요. 섞기가 끝나면 한 명씩 몰래 잔을 골라요. 틀리면 모두 당첨!'),
+        h('p', { class: 'muted' }, '폰을 식탁 가운데 눕혀 놓고 다 같이 보세요. 구슬이 든 잔을 못 맞히면 당첨!'),
         h('p', { class: 'turn' }, h('b', {}, `${round}번째 판`), ` · 잔 ${count}개`),
-        guide.el,
+        start ? null : guide.el,
+        start && h('div', { class: 'row' }, WAYS.map(([id, label, text]) => h('button', {
+          class: 'btn choice' + (id === way ? ' on' : ''), type: 'button', 'aria-pressed': String(id === way),
+          onclick: () => { way = id; store.set('shell-way', id); setup(); }
+        }, label, h('small', {}, text)))),
+        start && guide.el,
         start && h('div', { class: 'row' }, LEVELS.map(([id, label]) => h('button', {
           class: 'btn choice' + (id === level ? ' on' : ''), type: 'button', 'aria-pressed': String(id === level),
           onclick: () => { level = id; store.set('shell-hard', id); setup(); }
@@ -51,8 +74,8 @@ export default {
       count = n; picks = [];
       keep.save({ stage: 'setup', level, round }); // 섞는 중에 나가면 이번 판을 처음부터 다시 한다
       const first = rand(0, n - 1), plan = shellPlan(shape, first), t = table(), at = t.cups.map((_, i) => i);
-      const info = h('p', { class: 'turn', role: 'status' }, '구슬을 잘 보세요!');
-      show('play', h('p', { class: 'muted center' }, `${round}번째 판`), info, t.el);
+      const view = wide(t, 'play');
+      view.say(`${round}번째 판 · 구슬을 잘 보세요!`); view.foot(quit());
       const off = () => mine !== job;
       t.place(t.bead, first);
       await wait(500); if (off()) return;
@@ -64,7 +87,7 @@ export default {
       t.bead.hidden = true;
       sound.beep(300, 0, 0.08, 'triangle');
       await wait(450); if (off()) return;
-      info.textContent = '섞는 중…';
+      view.say('섞는 중…');
       for (const { moves, fake } of plan) {
         sound.beep(260 + rand(0, 160), 0, 0.05, 'triangle');
         const wide = t.el.clientWidth / n, cups = moves.map(([from]) => t.cups[at.indexOf(from)]);
@@ -82,12 +105,40 @@ export default {
       ball = shellEnd(first, plan);
       sound.beep(880, 0, 0.12); sound.beep(1175, 0.12, 0.2);
       navigator.vibrate?.(60);
-      info.textContent = '끝! 어디 있는지 봤나요?';
       save();
+      if (way === 'open') { ask(t, view); return; }
+      view.say('끝! 어디 있는지 봤나요?');
       await wait(1000); if (off()) return;
       pass();
     }
-    const save = () => keep.save({ stage: 'pick', level, round, ball, count, picks });
+    /** 바로 보기: 다 같이 번호를 말한 다음 잔을 연다 */
+    function ask(t, view) {
+      const asked = Date.now();
+      stage = 'ask';
+      view.number(); view.say('구슬은 몇 번? 다 같이 번호를 말하세요!');
+      open = () => { if (stage === 'ask' && Date.now() - asked > 400) uncover(t, view); };
+      view.foot(button('정답 보기', open, 'lime'), quit());
+    }
+    async function uncover(t, view) {
+      const mine = ++job;
+      stage = 'uncover'; view.foot(); view.say('두구두구…');
+      keep.save({ stage: 'setup', level, round: round + 1 });
+      t.place(t.bead, ball); t.bead.hidden = true;
+      for (const slot of [...shuffle(Array.from({ length: count }, (_, i) => i).filter((i) => i !== ball)), ball]) {
+        [0, 0.2, 0.4].forEach((d) => sound.beep(420, d, 0.07, 'triangle'));
+        await wait(slot === ball ? 900 : 600); if (mine !== job) return;
+        if (slot === ball) t.bead.hidden = false;
+        await lift(t.cups.find((c) => Math.round(parseFloat(c.style.left) * count / 100 - 0.5) === slot), true, 220); if (mine !== job) return;
+        if (slot === ball) sound.beep(1320, 0, 0.3); else sound.beep(260, 0, 0.1, 'triangle');
+      }
+      navigator.vibrate?.(80);
+      view.mark(ball); view.say(`정답은 ${ball + 1}번! 틀린 사람 모두 당첨`, 'answer');
+      sound.say(`정답은 ${ball + 1}번`);
+      stage = 'over'; round++;
+      view.foot(button(nextLabel(), play, 'lime'), penaltyButton(), quit());
+    }
+    const nextLabel = () => `다음 판 (더 빠르게${shellRound(round, level).cups > count ? ', 잔 5개' : ''})`;
+    const save = () => keep.save({ stage: 'pick', way, level, round, ball, count, picks });
 
     /** 앞사람이 고른 잔이 안 보이게 한 번 가린다 */
     function pass() {
@@ -141,19 +192,22 @@ export default {
       else info.replaceChildren(h('span', { class: 'result-line accent' }, '전원 정답!'), h('p', { class: 'muted' }, '아무도 안 마셔요. 다음 판은 더 어려워요.'));
       stage = 'over'; round++;
       keep.save({ stage: 'setup', level, round });
-      foot.append(...[losers.length && penaltyButton(), button(`다음 판 (더 빠르게${shellRound(round, level).cups > count ? ', 잔 5개' : ''})`, play, 'lime'), button('처음부터 다시', restart, 'dark')].filter(Boolean));
+      foot.append(...[losers.length && penaltyButton(), button(nextLabel(), play, 'lime'), button('처음부터 다시', restart, 'dark')].filter(Boolean));
     }
 
     const old = keep.load();
     if (old) { round = old.round; if (LEVELS.some(([id]) => id === old.level)) level = old.level; }
     if (old?.stage === 'pick') {
       ({ ball, count, picks } = old);
-      if (picks.length < players()) pass(); else show('open', h('p', { class: 'turn push' }, '모두 골랐어요!'), button('잔 열기', reveal, 'lime tall'));
-      root.append(button('이 판 그만두고 처음부터', restart, 'dark'));
+      if (old.way) way = old.way;
+      if (way === 'open') { const t = table(); ask(t, wide(t, 'ask')); }
+      else if (picks.length < players()) pass(); else show('open', h('p', { class: 'turn push' }, '모두 골랐어요!'), button('잔 열기', reveal, 'lime tall'));
+      if (way === 'secret') root.append(button('이 판 그만두고 처음부터', restart, 'dark'));
     } else setup();
     return {
       command({ has }) {
         if (stage === 'setup' && has('시작')) play();
+        else if (stage === 'ask') { if (has('정답', '열어', '공개')) open(); }
         else if (stage === 'over') { if (has('다음', '한판')) play(); else if (has('처음부터')) restart(); }
       },
       unmount() { job++; }

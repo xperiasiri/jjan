@@ -1,4 +1,5 @@
 import { h, button, sound, store, players } from '../core.js';
+import { penaltyList, LENGTH } from '../penalties.js';
 import { pickShare, spinPlan, whoSlots, penaltySlots, seats, seatName } from '../logic.js';
 
 const ODDS = [[0, '똑같이'], [50, '50%'], [70, '70%'], [90, '90%']];
@@ -6,7 +7,6 @@ const ODDS = [[0, '똑같이'], [50, '50%'], [70, '70%'], [90, '90%']];
 const ORDERS = [['penalty', '벌칙 먼저'], ['who', '사람 먼저'], ['random', '랜덤']];
 const PENALTY_COLORS = ['#ffc94d', '#6fd6ff', '#ff8f8f', '#9be88b', '#d9b3ff', '#ffa766', '#7fe3cf', '#ff9fd6', '#e6ec6a', '#a9b8ff', '#d9b38c', '#c9d3dc'];
 
-const LENGTH = 30;
 /** 긴 벌칙도 잘리지 않고 칸 안에 다 보이도록 글자 폭과 크기를 정한다 */
 function fit(text, share) {
   const arc = share * 2 * Math.PI, turned = share < 0.13;
@@ -27,10 +27,7 @@ export default {
   hint: '“돌려”, “유지”, “변경” 다음에 새 벌칙 말하기',
   mount(root) {
     const who = seats(players());
-    const penalty = { title: '벌칙', max: 12, length: LENGTH, fields: store.get('penalties', ['원샷', '반샷', '노래 한 소절', '애교', '물 마시기']), items: [] };
-    // fields 는 입력칸 그대로(빈칸 포함), items 는 룰렛에 올라가는 것(빈칸 제외)
-    penalty.items = penalty.fields.filter(Boolean);
-    let erased = null;
+    const penalty = penaltyList({ key: 'penalties', note: '비워 둔 칸은 룰렛에서 빠져요.', onchange: () => { paintAll(); ready(); } });
     const spinButton = button('', spin, 'purple');
     let odds = store.get('wheel-odds', 70);
     let order = store.get('wheel-order', 'penalty');
@@ -50,46 +47,9 @@ export default {
       paint(outerEl, penalty.items, wheels.penalty.slots(), 128, (i) => PENALTY_COLORS[i], true);
       paint(innerEl, who, wheels.who.slots(), 62, (i) => (i ? ['#2f6fb0', '#8a2f6b'][i % 2] : '#5b3fd1'));
     }
-    function update(fields) {
-      penalty.fields = fields;
-      penalty.items = fields.filter(Boolean);
-      store.set('penalties', fields);
-      paintAll(); ready();
-    }
     function ready() {
       spinButton.disabled = !penalty.items.length;
       spinButton.textContent = penalty.items.length ? '돌리기!' : '벌칙을 하나 이상 적어 주세요';
-    }
-    function reset() {
-      if (erased) { update(erased); erased = null; } else { erased = penalty.fields; update(erased.map(() => '')); }
-      render();
-    }
-    function editor() {
-      const list = penalty;
-      const count = (d) => () => {
-        const n = list.fields.length;
-        if (d > 0 && n < list.max) update([...list.fields, '']);
-        if (d < 0 && n > 2) update(list.fields.slice(0, -1));
-        erased = null; render();
-      };
-      const resetButton = button(erased ? '되돌리기' : '전체 초기화', reset, 'dark');
-      resetButton.disabled = !erased && !list.items.length;
-      return [
-        h('div', { class: 'stepper' },
-          h('button', { 'aria-label': list.title + ' 줄이기', onclick: count(-1) }, '−'),
-          h('span', {}, `${list.title} ${list.fields.length}개`),
-          h('button', { 'aria-label': list.title + ' 늘리기', onclick: count(1) }, '+')),
-        resetButton,
-        h('p', { class: 'muted' }, '비워 둔 칸은 룰렛에서 빠져요.'),
-        ...list.fields.map((value, i) => h('input', {
-          class: 'text', 'aria-label': `${list.title} ${i + 1}`, value, maxlength: list.length, placeholder: `${list.title} ${i + 1}`,
-          // 글자를 칠 때마다 저장한다. 다 지우면 빈칸으로 남는다
-          oninput: (e) => {
-            update(list.fields.map((x, j) => (j === i ? e.target.value.trim() : x)));
-            erased = null; resetButton.textContent = '전체 초기화'; resetButton.disabled = !list.items.length;
-          }
-        }))
-      ];
     }
     function oddsPicker() {
       const rest = Math.round((100 - odds) / (who.length - 1) * 10) / 10;
@@ -180,8 +140,7 @@ export default {
     function keep() { mode = 'idle'; render(); }
     function edit() { mode = 'edit'; render(); }
     function change(value) {
-      let at = -1;
-      if (value.trim()) update(penalty.fields.map((p) => (p && ++at === result.b ? value.trim().slice(0, LENGTH) : p)));
+      if (value.trim()) penalty.replace(result.b, value.trim());
       mode = 'idle'; render();
     }
     function render() {
@@ -202,7 +161,7 @@ export default {
         spinButton,
         h('h2', {}, '공개 순서'), orderPicker(),
         h('h2', {}, '본인이 걸릴 확률'), ...oddsPicker(),
-        h('h2', {}, '벌칙'), ...editor());
+        h('h2', {}, '벌칙'), penalty.el);
     }
     paintAll(); render();
     root.append(h('h1', {}, '벌칙 룰렛'),

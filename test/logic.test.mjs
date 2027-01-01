@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle, CURL, launchSpeed, flickSpeed, restCaps, curlLosers, shellRound, shellPlan, shellEnd, traitorLosers, aloneLosers } from '../js/logic.js';
+import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle, CURL, launchSpeed, flickSpeed, restCaps, curlLosers, shellRound, shellPlan, shellEnd, traitorLosers, aloneLosers, iceBoard, iceHold, ICE_NEED, breakIce, makeWires, wireClue, dropSlots, dropPins, dropBall, DROP } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { AREAS, CONDITIONS, questions, stationsFor } from '../js/conditions.js';
 import { TWO, THREE } from '../js/initials.js';
@@ -351,4 +351,60 @@ test('배신자와 나 혼자 숫자: 걸린 사람', () => {
   assert.deepEqual(aloneLosers([1, 1, 1, 2, 2], 'most').losers, [0, 1, 2]);
   assert.deepEqual(aloneLosers([1, 1, 2, 2, 5], 'most').losers, [0, 1, 2, 3]);
   assert.deepEqual(aloneLosers([1, 2, 3], 'most').losers, []);
+});
+
+test('펭귄 얼음깨기: 받침이 모자란 얼음만 차례로 떨어진다', () => {
+  for (const people of [3, 7, 8, 12]) {
+    const board = iceBoard(people);
+    assert.equal(board.cells.length, people < 8 ? 37 : 61);
+    board.near.forEach((list, i) => list.forEach((j) => { if (j >= 0) assert.ok(board.near[j].includes(i)); }));
+    for (let n = 0; n < 40; n++) {
+      let alive = board.cells.map(() => true), turns = 0;
+      while (alive[board.home]) {
+        const open = alive.flatMap((on, i) => (on && i !== board.home ? [i] : []));
+        assert.ok(open.length); // 깰 얼음이 없어 멈추는 일이 없다
+        const before = alive, step = breakIce(board, alive, open[Math.floor(Math.random() * open.length)]);
+        alive = step.alive; turns++;
+        assert.equal(before.filter(Boolean).length - alive.filter(Boolean).length, step.waves.flat().length);
+        alive.forEach((on, i) => { if (on) assert.ok(iceHold(board, alive, i) >= ICE_NEED); });
+      }
+      assert.ok(turns >= 4);
+    }
+  }
+});
+
+test('전선 자르기: 단서는 늘 참이고 후보가 셋 아래로 줄지 않는다', () => {
+  let rounds = 0, clues = 0;
+  for (let n = 0; n < 400; n++) {
+    const people = 3 + n % 10, set = makeWires(people), all = set.wires.map((_, i) => i), cut = [];
+    assert.ok(set.wires.length % 2 === 0 && set.wires.length <= 18);
+    let left = all;
+    for (;;) {
+      const rest = all.filter((i) => !cut.includes(i)), safe = rest.filter((i) => !left.includes(i)), pool = safe.length ? safe : rest;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      cut.push(pick);
+      if (pick === set.bomb) break;
+      left = left.filter((i) => i !== pick);
+      const clue = wireClue(set, left);
+      if (clue) { clues++; assert.ok(clue.left.includes(set.bomb) && clue.left.length >= 3 && clue.left.length < left.length); left = clue.left; }
+    }
+    rounds += cut.length / people;
+  }
+  assert.ok(rounds / 400 > 1.2 && clues / 400 > 2, `${rounds / 400} ${clues / 400}`);
+});
+
+test('구슬 떨구기: 반드시 칸에 들어가고 여러 칸으로 흩어진다', () => {
+  assert.deepEqual(dropSlots(['가', '나']), ['가', '나', '가', '나', '가', '나']);
+  assert.equal(dropSlots(Array(7).fill('가')).length, 7);
+  assert.deepEqual(dropSlots([]), []);
+  for (const slots of [6, 7, 9, 12]) {
+    const { pins, ball, pin, gap } = dropPins(slots);
+    assert.ok((ball + pin) * 2 < gap); // 핀 사이를 지날 수 있다
+    assert.ok(pins.every(([, y]) => y < DROP.HEIGHT - ball * 2));
+    for (const x of [10, 50, 90]) {
+      const seen = {};
+      for (let n = 0; n < 120; n++) { const { slot, path } = dropBall(slots, x); assert.ok(slot >= 0 && slot < slots && path.length < 14 * 60, `멈춤 ${slots} ${x}`); seen[slot] = (seen[slot] || 0) + 1; }
+      assert.ok(Object.keys(seen).length >= 3 && Math.max(...Object.values(seen)) < 90, JSON.stringify([slots, x, seen]));
+    }
+  }
 });

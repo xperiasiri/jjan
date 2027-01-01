@@ -577,3 +577,89 @@ export function aloneLosers(picks, mode) {
   const line = mode === 'most' ? Math.max(2, ...picks.map(many)) : 2;
   return { losers: all.filter((i) => many(picks[i]) >= line), alive: null };
 }
+
+
+// ---- 펭귄 얼음깨기 ----
+export const ICE_NEED = 3;
+/** 육각 얼음판. near 는 이웃 번호이고 -1 은 얼음판을 잡아 주는 바깥 틀 */
+export function iceBoard(people) {
+  const radius = people < 8 ? 3 : 4, cells = [];
+  for (let r = -radius; r <= radius; r++) for (let q = -radius; q <= radius; q++) if (Math.abs(q + r) <= radius) cells.push([q, r]);
+  const at = (q, r) => cells.findIndex(([a, b]) => a === q && b === r);
+  const near = cells.map(([q, r]) => [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]].map(([a, b]) => at(q + a, r + b)));
+  return { radius, cells, near, home: at(0, 0) };
+}
+export const iceHold = ({ near }, alive, i) => near[i].filter((j) => j < 0 || alive[j]).length;
+/** i 를 깼을 때 차례로 떨어지는 얼음들. [[깬 것], [다음에 무너지는 것들], ...] */
+export function breakIce(board, alive, i) {
+  const now = [...alive], waves = [[i]];
+  now[i] = false;
+  for (;;) {
+    const wave = now.flatMap((on, k) => (on && iceHold(board, now, k) < ICE_NEED ? [k] : []));
+    if (!wave.length) return { alive: now, waves };
+    wave.forEach((k) => { now[k] = false; });
+    waves.push(wave);
+  }
+}
+
+// ---- 전선 자르기 ----
+export const WIRE_COLORS = [['빨간', '#ff4056'], ['노란', '#ffd23f'], ['초록', '#35d07f'], ['파란', '#3d9bff'], ['보라', '#b76bff'], ['하얀', '#f2f0ff']];
+/** 전선들과 폭탄 선. 색과 무늬를 고르게 섞는다 */
+export function makeWires(people) {
+  const n = Math.min(18, Math.max(10, people * 2));
+  const colors = shuffle(Array.from({ length: n }, (_, i) => i % WIRE_COLORS.length)), stripes = shuffle(Array.from({ length: n }, (_, i) => i % 2 === 0));
+  return { wires: colors.map((color, i) => ({ color, stripe: stripes[i] })), bomb: Math.floor(Math.random() * n) };
+}
+/** 참인 단서 하나. 폭탄일 수 있는 선(left)이 조금씩 줄되 셋 아래로는 줄이지 않는다. 더 줄 단서가 없으면 null */
+export function wireClue({ wires, bomb }, left) {
+  const half = wires.length / 2, hints = [];
+  WIRE_COLORS.forEach(([name], c) => hints.push([`${name} 선은 아니다`, (i) => wires[i].color !== c]));
+  const yes = (a, b, test) => hints.push(test(bomb) ? [a, test] : [b, (i) => !test(i)]);
+  yes('줄무늬 선이다', '줄무늬 선은 아니다', (i) => wires[i].stripe);
+  yes('윗줄에 있다', '아랫줄에 있다', (i) => i < half);
+  yes('번호가 짝수다', '번호가 홀수다', (i) => i % 2 === 1);
+  for (let k = 3; k <= wires.length; k += 3) yes(`번호가 ${k}보다 크다`, `번호가 ${k} 이하다`, (i) => i + 1 > k);
+  for (let k = 0; k < wires.length; k++) hints.push([`${k + 1}번 선은 아니다`, (i) => i !== k]);
+  const fine = hints.filter(([, test]) => test(bomb)).map(([text, test]) => ({ text, left: left.filter(test) })).filter((h) => h.left.length >= 3 && h.left.length < left.length);
+  const soft = fine.filter((h) => left.length - h.left.length <= Math.max(2, left.length / 3)), wide = soft.filter((h) => !/^\d/.test(h.text));
+  const pool = wide.length ? wide : soft;
+  return pool[Math.floor(Math.random() * pool.length)] || null;
+}
+
+// ---- 구슬 떨구기 ----
+export const DROP = { WIDTH: 100, HEIGHT: 112 };
+/** 칸이 너무 적으면 같은 벌칙을 되풀이해 여섯 칸 이상으로 만든다 */
+export const dropSlots = (items) => (items.length ? Array.from({ length: items.length * Math.ceil(6 / items.length) }, (_, i) => items[i % items.length]) : []);
+export function dropPins(slots) {
+  const gap = DROP.WIDTH / slots, rows = Math.floor(86 / (gap * 0.88)), step = 86 / rows, pins = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c <= slots; c++) {
+    const x = (c + (((rows - r) % 2) ? 0 : 0.5)) * gap;
+    if (x <= DROP.WIDTH) pins.push([x, 16 + r * step]);
+  }
+  return { gap, pins, ball: Math.min(4, gap * 0.27), pin: Math.min(1.5, gap * 0.11) };
+}
+/** x 에서 떨어뜨린 구슬이 지나는 길(1/60초마다)과 들어간 칸 */
+export function dropBall(slots, x, random = Math.random) {
+  const { gap, pins, ball, pin } = dropPins(slots), { WIDTH, HEIGHT } = DROP, dt = 1 / 240, path = [], hits = [];
+  let y = 4, vx = (random() - 0.5) * 6, vy = 0;
+  for (let n = 0; n < 240 * 14; n++) {
+    vy += 230 * dt; x += vx * dt; y += vy * dt;
+    // 벽은 세게 튕겨 낸다. 안 그러면 벽과 핀 사이에 끼어 멈춘다
+    const kick = Math.max(Math.abs(vx) * 0.6, 22 + random() * 26);
+    if (x < ball) { x = ball; vx = kick; }
+    if (x > WIDTH - ball) { x = WIDTH - ball; vx = -kick; }
+    for (const [px, py] of pins) {
+      const dx = x - px, dy = y - py, d = Math.hypot(dx, dy), min = ball + pin;
+      if (d >= min || !d) continue;
+      // 핀에 맞을 때마다 튀는 방향이 조금씩 흔들린다
+      const a = Math.atan2(dy, dx) + (random() - 0.5) * 0.7, nx = Math.cos(a), ny = Math.sin(a), into = vx * nx + vy * ny;
+      x = px + dx / d * min; y = py + dy / d * min;
+      if (into < 0) { vx -= 1.5 * into * nx; vy -= 1.5 * into * ny; hits.push(path.length); }
+    }
+    if (n % 4 === 0) path.push([x, y]);
+    if (y > HEIGHT - ball) break;
+  }
+  const slot = Math.min(slots - 1, Math.max(0, Math.floor(x / gap)));
+  path.push([(slot + 0.5) * gap, HEIGHT - ball]);
+  return { path, hits, slot };
+}
