@@ -5,7 +5,7 @@ const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 export default {
   id: 'wire', name: '전선 자르기', desc: '룰렛이 뽑은 색을 잘라라!', color: '#ffb04f', alias: ['전선'],
-  hint: '“돌려”, 전선을 고르고 “잘라”. 끝나면 “다시”',
+  hint: '“돌려”. 전선은 손으로 눌러요. 끝나면 “다시”',
   mount(root) {
     const keep = keeper('wire');
     // color: 룰렛이 뽑은 색. 아직 안 돌렸으면 -1
@@ -13,7 +13,7 @@ export default {
     const info = h('div', { class: 'wire-info', role: 'status' });
     const wheel = h('div', { class: 'wire-wheel' });
     const bomb = h('div', { class: 'wire-bomb' });
-    const go = button('', act, 'lime'), penalty = penaltyButton(true), again = button('새 폭탄으로 다시', reset, 'dark');
+    const go = button('', spin, 'lime'), penalty = penaltyButton(true), again = button('새 폭탄으로 다시', reset, 'dark');
 
     const save = () => keep.save(game);
     const swatch = (color) => h('em', { style: `background:${WIRE_COLORS[color][1]}` }, `${WIRE_COLORS[color][0]} 선`);
@@ -27,18 +27,17 @@ export default {
       wheel.replaceChildren(...slots.map(({ color, from, to }) => h('span', { class: color < 0 ? 'gone' : '', style: `transform:translate(-50%,-50%) rotate(${(from + to) / 2}deg) translateY(-38px)${to - from < 36 ? ' rotate(90deg)' : ''}` }, color < 0 ? '통과' : WIRE_COLORS[color][0])));
       const size = game.wires.length > 18 ? 8 : game.wires.length / 2, picking = stage === 'pick';
       const wire = (color, i) => {
-        const gone = game.cut.includes(i), fits = color === game.color;
+        const gone = game.cut.includes(i) && !(stage === 'cut' && i === chosen), fits = color === game.color;
         return h('button', {
-          type: 'button', class: 'wire' + (gone ? ' cut' : '') + (i === chosen ? ' on' : '') + (picking && !fits && !gone ? ' off' : '') + (stage === 'over' && i === game.bomb ? ' boom' : ''),
-          disabled: gone || !picking || !fits, 'aria-label': `${i + 1}번 ${WIRE_COLORS[color][0]} 선`, style: `--c:${WIRE_COLORS[color][1]}`, onclick: () => choose(i)
+          type: 'button', class: 'wire' + (gone ? ' cut' : '') + (i === chosen ? ' on' : '') + ((picking && !fits || stage === 'cut' && i !== chosen) && !gone ? ' off' : '') + (stage === 'over' && i === game.bomb ? ' boom' : ''),
+          disabled: gone || !picking || !fits, 'aria-label': `${i + 1}번 ${WIRE_COLORS[color][0]} 선`, style: `--c:${WIRE_COLORS[color][1]}`, onclick: () => snip(i)
         }, h('i'), h('i'), h('b', {}, i + 1));
       };
       const rows = Array.from({ length: game.wires.length / size }, (_, r) => r * size);
       bomb.classList.toggle('tall', rows.length > 2);
       bomb.replaceChildren(...rows.map((from) => h('div', { class: 'wire-row', style: `--n:${size}` }, game.wires.slice(from, from + size).map((c, k) => wire(c, from + k)))));
-      go.className = 'btn ' + (picking ? 'red' : 'lime');
-      go.disabled = stage !== 'spin' && !(picking && chosen >= 0);
-      go.textContent = picking ? (chosen < 0 ? '자를 선을 고르세요' : `${chosen + 1}번 선 자르기!`) : '룰렛 돌리기!';
+      go.disabled = stage !== 'spin';
+      go.textContent = picking ? '자를 선을 누르세요' : stage === 'cut' ? '자르는 중…' : '룰렛 돌리기!';
     }
     function label(note = '') {
       const line = stage === 'pick' ? h('span', {}, swatch(game.color), ' 자르기!') : h('span', {}, '룰렛을 돌리세요');
@@ -52,12 +51,6 @@ export default {
     function reset() {
       game = { ...makeWires(players()), cut: [], color: -1, turn: rand(0, players() - 1) };
       save(); begin();
-    }
-    function act() { if (stage === 'spin') spin(); else snip(); }
-    function choose(i) {
-      if (stage !== 'pick') return;
-      sound.unlock(); sound.beep(900, 0, 0.05, 'triangle');
-      chosen = i; draw();
     }
     async function spin() {
       if (stage !== 'spin') return;
@@ -82,11 +75,12 @@ export default {
       }
       stage = 'pick'; draw(); label(); sound.beep(1320, 0, 0.15); sound.say(`${WIRE_COLORS[color][0]} 선`);
     }
-    async function snip() {
-      if (stage !== 'pick' || chosen < 0) return;
-      const mine = ++job, pick = chosen, who = game.turn, boom = pick === game.bomb;
-      stage = 'cut';
-      go.disabled = true;
+    /** 전선을 누르면 바로 자른다 */
+    async function snip(pick) {
+      if (stage !== 'pick') return;
+      const mine = ++job, who = game.turn, boom = pick === game.bomb;
+      stage = 'cut'; chosen = pick;
+      sound.unlock(); sound.hush(); draw();
       if (boom) keep.clear(); // 터지는 중에 나갔다 와도 다시 고를 수 없다
       else { game.cut = [...game.cut, pick]; game.color = -1; game.turn = (who + 1) % players(); save(); }
       say(`${who + 1}번 차례`, h('span', {}, `${pick + 1}번 선을 자르는 중…`), h('small'));
@@ -110,12 +104,12 @@ export default {
     root.append(h('h1', {}, '전선 자르기'),
       h('div', { class: 'wire-top' }, h('div', { class: 'wire-spin' }, wheel, h('i')), info),
       penalty, bomb, go, again,
-      h('p', { class: 'muted' }, '룰렛이 뽑은 색 전선 하나를 잘라요. 그중 하나가 폭탄! 색 하나가 다 잘리면 룰렛에 통과 칸이 생겨요.'));
+      h('p', { class: 'muted' }, '룰렛이 뽑은 색 전선 하나를 누르면 바로 잘려요. 그중 하나가 폭탄! 색 하나가 다 잘리면 룰렛에 통과 칸이 생겨요.'));
     const old = keep.load();
     if (old?.wires) { game = old; begin(); } else reset();
     return {
       command({ has }) {
-        if (has('다시', '한판')) { if (stage === 'over') reset(); } else if (has('돌려', '돌리')) spin(); else if (has('잘라', '자르')) snip();
+        if (has('다시', '한판')) { if (stage === 'over') reset(); } else if (has('돌려', '돌리')) spin();
       },
       unmount() { job++; sound.hush(); }
     };
