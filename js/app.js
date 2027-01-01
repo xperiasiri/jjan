@@ -19,14 +19,15 @@ import quiz from './games/quiz.js';
 import mine from './games/mine.js';
 import finger from './games/finger.js';
 import color from './games/color.js';
-import marble from './games/marble.js';
 import curl from './games/curl.js';
 import shell from './games/shell.js';
+import traitor from './games/traitor.js';
+import alone from './games/alone.js';
 
 // 새 게임은 js/games/ 에 파일을 만들고 여기와 sw.js 의 FILES 에 추가한다
 // 벌칙 룰렛(wheel)은 게임이 아니라 어느 화면에서든 열었다 닫는 도구다
-const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race, barrel, chosung, balloon, seven, count31, quiz, mine, finger, color, marble, curl, shell];
-const HOME_HINT = '게임 이름이나 “여섯 명”을 말하세요. “설정”';
+const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race, barrel, chosung, balloon, seven, count31, quiz, mine, finger, color, curl, shell, traitor, alone];
+const HOME_HINT = '게임 이름이나 “여섯 명”을 말하세요. “랜덤 게임”, “설정”';
 
 const view = document.getElementById('view');
 const wheelView = document.getElementById('wheel-view');
@@ -127,6 +128,7 @@ function home() {
   headStepper = playerStepper();
   view.append(
     h('header', { class: 'hero' }, art('hero', 104), h('div', {}, h('h1', { class: 'title' }, '짠짠'), h('p', { class: 'muted' }, '술자리 게임 모음'))),
+    randomBox(),
     ...[installCard()].filter(Boolean),
     headStepper.el,
     h('div', { class: 'grid' }, ordered().map((g) => h('button', { class: 'game', style: `--c:${g.color}`, onclick: () => { sound.unlock(); go(g.id); } },
@@ -135,6 +137,50 @@ function home() {
     h('button', { class: 'penalty-card', type: 'button', onclick: openWheel }, h('img', { src: 'img/wheel.jpg', alt: '', width: 72, height: 72 }),
       h('span', {}, h('b', {}, '벌칙 룰렛'), h('small', {}, '게임이 끝나면 바로 돌려요. 벌칙은 여기서 미리 정해요.'))),
     button('설정', () => go('settings'), 'dark'));
+}
+
+/** 게임 하나를 뽑아 바로 연다. 방금 뽑은 게임은 연달아 나오지 않는다. 뺀 게임만 저장해서 새로 생긴 게임은 저절로 들어온다 */
+let lastPick = '';
+function randomBox() {
+  let off = store.get('random-off', []);
+  const inside = () => GAMES.filter((g) => !off.includes(g.id));
+  const name = h('b', {}), note = h('small', {});
+  const el = h('button', { class: 'penalty-card random-card', type: 'button', onclick: roll }, h('i', {}, '🎲'), h('span', {}, name, note));
+  const range = button('', () => { list.hidden = !list.hidden; draw(); }, 'dark');
+  const list = h('div', { class: 'random-range', hidden: true });
+  function change(next) { off = next; store.set('random-off', off); draw(); }
+  function draw() {
+    const n = inside().length;
+    name.textContent = '랜덤 게임';
+    note.textContent = n ? '뭐 할지 못 정했으면 여기!' : '아래에서 게임을 하나 이상 골라 주세요';
+    el.disabled = !n;
+    range.textContent = `랜덤에 나올 게임 ${n}/${GAMES.length}개 ${list.hidden ? '고르기 ▼' : '닫기 ▲'}`;
+    list.replaceChildren(
+      h('div', { class: 'row' }, button('모두 켜기', () => change([]), 'dark'), button('모두 끄기', () => change(GAMES.map((g) => g.id)), 'dark')),
+      h('div', { class: 'chips' }, ordered().map((g) => {
+        const on = !off.includes(g.id);
+        return h('button', { type: 'button', class: 'chip' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => change(on ? [...off, g.id] : off.filter((id) => id !== g.id)) }, g.name);
+      })));
+  }
+  function roll() {
+    sound.unlock();
+    const all = inside(), fresh = all.filter((g) => g.id !== lastPick), pool = fresh.length ? fresh : all;
+    const any = () => pool[Math.floor(Math.random() * pool.length)], pick = any();
+    el.disabled = range.disabled = true; list.hidden = true;
+    note.textContent = '두구두구…';
+    let step = 0;
+    const next = () => {
+      if (!el.isConnected) return; // 그사이 다른 화면으로 갔다
+      if (step++ < 14) { name.textContent = any().name; sound.beep(600 + step * 30, 0, 0.04, 'square'); setTimeout(next, 45 + step * 9); return; }
+      name.textContent = pick.name + '!'; note.textContent = '이 게임으로 시작해요';
+      el.classList.add('picked');
+      sound.beep(880, 0, 0.12); sound.beep(1320, 0.12, 0.3); navigator.vibrate?.(80);
+      setTimeout(() => { if (el.isConnected) { lastPick = pick.id; go(pick.id); } }, 1000);
+    };
+    next();
+  }
+  draw();
+  return h('div', { class: 'random-box' }, el, range, list);
 }
 
 function settings() {
@@ -238,6 +284,7 @@ function onSpeech(list) {
   if (has('게임목록', '홈으로', '뒤로가기')) return go('home');
   if (screen === 'home') {
     if (has('설정')) return go('settings');
+    if (has('랜덤게임', '아무거나')) return document.querySelector('.random-card').click();
     const n = headCount(said);
     if (n) return headStepper.set(n);
     const game = GAMES.find((g) => has(plain(g.name), plain(g.name.replace(/ ?게임/, '')), ...(g.alias || [])));

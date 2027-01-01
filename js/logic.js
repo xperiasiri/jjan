@@ -559,3 +559,21 @@ export function shellPlan({ cups, times, tricks }, first) {
 }
 /** 처음에 slot 자리에 있던 것이 다 섞은 뒤 어느 자리에 있나 */
 export const shellEnd = (slot, plan) => plan.reduce((s, { moves, fake }) => (fake ? s : moves.find((m) => m[0] === s)?.[1] ?? s), slot);
+
+
+// ---- 몰래 고르는 게임 ----
+/** 배신자: picks[i] 가 true 면 배신. 배신자가 allow 명까지면 협동한 사람이, 넘으면 배신자가 걸린다. 배신자가 없으면 걸린 사람도 없다 */
+export function traitorLosers(picks, allow) {
+  const bad = picks.filter(Boolean).length;
+  return bad ? picks.flatMap((p, i) => (!!p === bad > allow ? [i] : [])) : [];
+}
+/** 나 혼자 숫자: 걸린 사람들. one 방식에서는 살아남은 한 사람(alive)도 알려 준다. 혼자 고른 사람이 없으면 모두 걸린다 */
+export function aloneLosers(picks, mode) {
+  const many = (p) => picks.filter((x) => x === p).length, all = picks.map((_, i) => i);
+  if (mode === 'one') {
+    const single = all.filter((i) => many(picks[i]) === 1).sort((a, b) => picks[a] - picks[b]), alive = single[0] ?? null;
+    return { losers: all.filter((i) => i !== alive), alive };
+  }
+  const line = mode === 'most' ? Math.max(2, ...picks.map(many)) : 2;
+  return { losers: all.filter((i) => many(picks[i]) >= line), alive: null };
+}

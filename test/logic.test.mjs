@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle, CURL, launchSpeed, flickSpeed, restCaps, curlLosers, shellRound, shellPlan, shellEnd } from '../js/logic.js';
+import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle, CURL, launchSpeed, flickSpeed, restCaps, curlLosers, shellRound, shellPlan, shellEnd, traitorLosers, aloneLosers } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { AREAS, CONDITIONS, questions, stationsFor } from '../js/conditions.js';
 import { TWO, THREE } from '../js/initials.js';
@@ -242,17 +242,6 @@ test('초성게임: 숫자나 비슷한 소리로 적힌 말', () => {
   assert.equal(freshSpeech(['오십이십'], '오십', true, 500, () => true), null);
 });
 
-test('주루마블: 판과 이동', async () => {
-  const { SIZE, squares, cellAt, walk } = await import('../js/marble.js');
-  assert.equal(new Set(Array.from({ length: SIZE }, (_, i) => cellAt(i).join())).size, SIZE);
-  for (let i = 0; i < SIZE; i++) { const [a, b] = cellAt(i), [c, d] = cellAt((i + 1) % SIZE); assert.equal(Math.abs(a - c) + Math.abs(b - d), 1); }
-  assert.deepEqual(walk(18, 4), { path: [19, 0, 1, 2], lap: true });
-  assert.deepEqual(walk(1, -2), { path: [0, 19], lap: false });
-  assert.equal(squares('normal', { 0: '안 바뀜', 1: '노래' })[1].name, '노래');
-  assert.equal(squares('normal', { 0: '안 바뀜' })[0].name, '출발');
-  assert.equal(squares()[5].kind, 'island'); assert.equal(squares()[10].kind, 'store');
-});
-
 test('여러 사람이 빠르게 이어서 말한 답을 순서대로 읽는다', () => {
   const cases = { '57 30': [57, 30], 오십칠: [57], '오십 칠': [57], '오십칠 삼십': [57, 30], 오십칠삼십: [57, 30], 5730: [57, 30], 이십오십: [20, 50], '이십 삼십 사십': [20, 30, 40], '음 57이요': [57], '30 아니 40': [40], 100: [100], 백: [100], 쉰일곱: [57], '57 57': [57], 뭐야: [] };
   for (const [said, want] of Object.entries(cases)) assert.deepEqual(numbersIn(said), want, said);
@@ -345,4 +334,21 @@ test('야바위: 섞은 뒤 구슬 자리와 난이도', () => {
   let moved = 0;
   for (let n = 0; n < 200; n++) { const plan = shellPlan(shellRound(1, 'normal'), 1); let at = 1; for (const step of plan) { const next = shellEnd(at, [step]); if (next !== at) moved++; at = next; } }
   assert.ok(moved / 200 / shellRound(1, 'normal').times > 0.55);
+});
+
+test('배신자와 나 혼자 숫자: 걸린 사람', () => {
+  const T = true, F = false;
+  assert.deepEqual(traitorLosers([F, F, F], 1), []);
+  assert.deepEqual(traitorLosers([F, T, F], 1), [0, 2]);
+  assert.deepEqual(traitorLosers([T, T, F], 1), [0, 1]);
+  assert.deepEqual(traitorLosers([T, T, F, F], 2), [2, 3]);
+  assert.deepEqual(traitorLosers([T, T, T, F], 2), [0, 1, 2]);
+  assert.deepEqual(traitorLosers([T, T], 1), [0, 1]);
+  assert.deepEqual(aloneLosers([1, 1, 2, 3, 3], 'same').losers, [0, 1, 3, 4]);
+  assert.deepEqual(aloneLosers([1, 2, 3], 'same').losers, []);
+  assert.deepEqual(aloneLosers([1, 1, 4, 3, 5], 'one'), { losers: [0, 1, 2, 4], alive: 3 });
+  assert.deepEqual(aloneLosers([1, 1, 2, 2], 'one'), { losers: [0, 1, 2, 3], alive: null });
+  assert.deepEqual(aloneLosers([1, 1, 1, 2, 2], 'most').losers, [0, 1, 2]);
+  assert.deepEqual(aloneLosers([1, 1, 2, 2, 5], 'most').losers, [0, 1, 2, 3]);
+  assert.deepEqual(aloneLosers([1, 2, 3], 'most').losers, []);
 });
