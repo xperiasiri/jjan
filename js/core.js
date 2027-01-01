@@ -36,7 +36,7 @@ const GALLOP = [
   [HB, 5], [A, 1], [G, 1], [F, 1], [E, 2], [G, 2], [E, 2], [B, 1], [B, 1]
 ];
 
-let ac, male = null, maleSource = null, talkUntil = 0, sayTurn = 0, speaking = null;
+let ac, male = null, maleSource = null, talkUntil = 0, sayTurn = 0, talkOver = false, speaking = null;
 export const sound = {
   unlock() {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -150,31 +150,37 @@ export const sound = {
   /** 남자 목소리 파일을 미리 받아 둔다 */
   loadMale() {
     if (store.get('voice', 'basic') !== 'male') return null;
-    male ||= fetch('sound/male.m4a').then((r) => { if (!r.ok) throw new Error('소리 파일 없음'); return r.arrayBuffer(); }).then((data) => ac.decodeAudioData(data)).catch(() => { male = null; return null; });
+    male ||= Promise.all(['male', 'male2'].map((name) => fetch(`sound/${name}.m4a`).then((r) => { if (!r.ok) throw new Error('소리 파일 없음'); return r.arrayBuffer(); }).then((data) => ac.decodeAudioData(data)))).catch(() => { male = null; return null; });
     return male;
   },
   /** 앱이 말하는 중인가. 그 소리를 사람 말로 듣지 않으려고 본다 */
   get talking() { return !!window.speechSynthesis?.speaking || Date.now() < talkUntil; },
-  /** 읽어 준다. 다 읽거나 멈추면 끝나는 약속을 돌려준다 */
-  async say(text) {
-    const mine = ++sayTurn, clips = clipsFor(text);
-    if (clips && ac) {
-      const buffer = await this.loadMale();
+  /** 지금 들린 말을 앱 목소리로 보고 버려야 하나 */
+  get deaf() { return this.talking && !talkOver; },
+  /** 읽어 준다. 다 읽거나 멈추면 끝나는 약속을 돌려준다. over: 읽는 동안에도 사람 말을 듣는다 */
+  async say(text, over = false) {
+    talkOver = over;
+    const mine = ++sayTurn;
+    this.unlock();
+    // 남자 목소리를 골랐으면 없는 말은 읽지 않는다. 기본 목소리로 대신 읽으면 두 목소리가 섞인다
+    if (ac && store.get('voice', 'basic') === 'male') {
+      const clips = clipsFor(text);
+      if (!clips.length) return;
+      const buffers = await this.loadMale();
       if (mine !== sayTurn) return; // 기다리는 사이에 다른 말이 시작됐거나 멈췄다
-      if (buffer) {
-        const out = maleSource = ac.createGain();
-        out.connect(ac.destination);
-        let at = ac.currentTime;
-        for (const [start, length] of clips) {
-          const source = ac.createBufferSource();
-          source.buffer = buffer; source.connect(out);
-          source.start(at, start, length);
-          at += length + 0.12;
-        }
-        const long = (at - ac.currentTime) * 1000;
-        talkUntil = Date.now() + long + 300;
-        return new Promise((done) => { setTimeout(done, long); });
+      if (!buffers) return;
+      const out = maleSource = ac.createGain();
+      out.connect(ac.destination);
+      let at = ac.currentTime;
+      for (const [start, length, file = 0] of clips) {
+        const source = ac.createBufferSource();
+        source.buffer = buffers[file]; source.connect(out);
+        source.start(at, start, length);
+        at += length + 0.12;
       }
+      const long = (at - ac.currentTime) * 1000;
+      talkUntil = Date.now() + long + (over ? 0 : 300);
+      return new Promise((done) => { setTimeout(done, long); });
     }
     if (!window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(text);
@@ -242,7 +248,7 @@ export function createVoice(onResult, onState, onReady = () => {}, isAnswer = ()
     const before = [used, spent, spentAt, sure], text = raw;
     used = at; spent = text; spentAt = Date.now(); sure = confident;
     // 앱이 읽어 주는 소리와, 마이크가 다시 켜지자마자 또 온 같은 말은 버린다
-    if (sound.talking || (text === last && Date.now() - began < 600)) return note('  버림: ' + list[0]);
+    if (sound.deaf || (text === last && Date.now() - began < 600)) return note('  버림: ' + list[0]);
     last = text;
     const understood = onResult(list) !== false;
     note(`  ${understood ? '사용' : '모르는 말'}: ${list[0]}`);

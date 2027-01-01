@@ -37,8 +37,8 @@ export default {
         return;
       }
       const up = n < target;
-      // 말로 읽어 주면 그동안 다음 사람의 숫자를 못 듣는다. 소리로만 알린다
-      if (up) sound.slide(440, 1100); else sound.slide(880, 330);
+      // 읽어 주는 동안 다음 사람이 숫자를 말해도 듣는다. 이 말에는 숫자가 없어서 잘못 들을 일이 없다
+      sound.say(up ? '업' : '다운', true);
       result.textContent = `${n} ${up ? 'UP ▲' : 'DOWN ▼'}`;
       if (up) low = n + 1; else high = n - 1;
       turn = turn % players() + 1;
@@ -64,7 +64,8 @@ export default {
       h('p', { class: 'muted center' }, '음성을 켜고 숫자를 말하세요.'), toggle, pad, button('새 숫자로 다시', reset, 'dark'));
     const fits = (n) => n >= low && n <= high;
     /** 들은 말 후보 중 지금 범위에 맞는 숫자로 시작하는 것을 먼저 고른다 */
-    const read = (list) => {
+    const read = (heard) => {
+      const list = heard.map((t) => t.replace(/업|다운/g, ' ')); // 앱이 읽은 말이 숫자에 붙어 들리기도 한다
       const all = list.map(numbersIn).filter((x) => x.length);
       const best = all.find((x) => fits(x[0])) || all[0];
       if (best) return best;

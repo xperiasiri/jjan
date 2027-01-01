@@ -177,7 +177,7 @@ function voicePicker() {
   const draw = () => buttons.forEach((b) => { const on = b.dataset.id === store.get('voice', 'basic'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   draw();
   return h('div', {}, h('h2', {}, '읽어 주는 목소리'), h('div', { class: 'row' }, buttons),
-    h('p', { class: 'muted' }, '남자 목소리는 AI(Supertonic 3)로 만들었어요. 직접 적은 벌칙은 기본 목소리로 읽어요.'));
+    h('p', { class: 'muted' }, '남자 목소리는 AI(Supertonic 3)로 만들었어요. 직접 적은 벌칙은 읽지 않고 화면에만 보여 줘요.'));
 }
 
 /** 음성인식이 안 될 때 무엇이 들렸는지 복사한다 */
