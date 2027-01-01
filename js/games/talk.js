@@ -18,6 +18,7 @@ const talkGame = ({ id, name, count, seats, fixed, draw }) => ({
     const any = (list) => list[rand(0, list.length - 1)];
     function show() {
       title.textContent = deal.title || name;
+      facts.hidden = !deal.facts.length;
       facts.replaceChildren(...deal.facts.map(([label, value]) => h('div', {}, h('small', {}, label), h('b', { class: String(value).length > 7 ? 'long' : '' }, value))));
       how.replaceChildren(...deal.how.map((text) => h('li', {}, text)));
     }
@@ -36,7 +37,7 @@ const talkGame = ({ id, name, count, seats, fixed, draw }) => ({
       await pause(1600); if (!off()) big.hidden = true;
     }
     function fresh() {
-      deal = draw(players(), { rand, any, mix: shuffle, first: rand(1, players()), question: () => drawQuestion() || '오늘 제일 웃긴 사람' });
+      deal = draw(players(), { rand, any, mix: shuffle, question: () => drawQuestion() || '오늘 제일 웃긴 사람' });
       keep.save({ id, deal }); show(); tell();
     }
     const next = () => document.dispatchEvent(new Event('random-next'));

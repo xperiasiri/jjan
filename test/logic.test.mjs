@@ -411,11 +411,12 @@ test('말로 하는 게임: 인원마다 조건이 알맞고 이름을 읽어 �
   const { TALKS, fingersFor } = await import('../js/talks.js');
   const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), any = (list) => list[rand(0, list.length - 1)];
   assert.equal(new Set(TALKS.map((t) => t.id)).size, TALKS.length);
-  const deal = (t, people) => t.draw(people, { rand, any, mix: shuffle, first: rand(1, people), question: () => '제일 웃긴 사람' });
+  const deal = (t, people) => t.draw(people, { rand, any, mix: shuffle, question: () => '제일 웃긴 사람' });
   for (const t of TALKS) for (let people = 3; people <= 12; people++) for (let n = 0; n < 20; n++) {
     const { facts, say, how } = deal(t, people);
-    assert.ok(facts.length && how.length && say.length > 4);
+    assert.ok((facts.length || t.fixed) && how.length && say.length > 4);
     assert.doesNotMatch(JSON.stringify([facts, say, how]), /undefined|NaN/);
+    assert.doesNotMatch(JSON.stringify([facts, say]), /번부터|돌린 사람/);
   }
   for (let n = 0; n < 100; n++) {
     const nums = deal(TALKS.find((t) => t.id === 'g369'), 5).facts[0][1].split(' · ');
@@ -429,8 +430,8 @@ test('말로 하는 게임: 인원마다 조건이 알맞고 이름을 읽어 �
   }
   for (const id of ['market', 'mountain']) {
     const all = Array.from({ length: 60 }, () => deal(TALKS.find((t) => t.id === id), 5));
-    assert.deepEqual([...new Set(all.map((d) => d.facts[1][1]))].sort(), ['반시계', '시계']);
-    assert.ok(all.every((d) => d.say.includes(`돌린 사람부터 ${d.facts[1][1]} 방향`)));
+    assert.deepEqual([...new Set(all.map((d) => d.facts[0][1]))].sort(), ['반시계', '시계']);
+    assert.ok(all.every((d) => d.say.includes(`${d.facts[0][1]} 방향`)));
   }
   const repeat = new Set(Array.from({ length: 60 }, () => deal(TALKS[0], 5).facts[1][1]));
   assert.deepEqual([...repeat].sort(), ['금지', '허용']);
