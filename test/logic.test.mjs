@@ -433,6 +433,9 @@ test('말로 하는 게임: 인원마다 조건이 알맞고 이름을 읽어 �
     assert.deepEqual([...new Set(all.map((d) => d.facts[0][1]))].sort(), ['반시계', '시계']);
     assert.ok(all.every((d) => d.say.includes(`${d.facts[0][1]} 방향`)));
   }
+  const son = Array.from({ length: 60 }, () => deal(TALKS.find((t) => t.id === 'son'), 5));
+  assert.equal(new Set(son.map((d) => d.facts[1][1])).size, 2);
+  for (const { facts, say, how } of son) for (const text of [say, how[2]]) assert.equal(text.includes('마지막까지 남은'), facts[1][1] === '끝까지 남은 사람');
   const repeat = new Set(Array.from({ length: 60 }, () => deal(TALKS[0], 5).facts[1][1]));
   assert.deepEqual([...repeat].sort(), ['금지', '허용']);
 });
