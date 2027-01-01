@@ -581,26 +581,22 @@ export function aloneLosers(picks, mode) {
 
 // ---- 전선 자르기 ----
 export const WIRE_COLORS = [['빨간', '#ff4056'], ['노란', '#ffd23f'], ['초록', '#35d07f'], ['파란', '#3d9bff'], ['보라', '#b76bff'], ['하얀', '#f2f0ff']];
-/** 전선들과 폭탄 선. 색과 무늬를 고르게 섞는다 */
+/** 색마다 같은 수의 전선을 섞는다. wires 는 색 번호, bomb 은 폭탄 선. 보통 한두 바퀴 안에 터지는 개수다 */
 export function makeWires(people) {
-  const n = Math.min(18, Math.max(10, people * 2));
-  const colors = shuffle(Array.from({ length: n }, (_, i) => i % WIRE_COLORS.length)), stripes = shuffle(Array.from({ length: n }, (_, i) => i % 2 === 0));
-  return { wires: colors.map((color, i) => ({ color, stripe: stripes[i] })), bomb: Math.floor(Math.random() * n) };
+  const each = people < 5 ? 2 : people < 9 ? 3 : 4, n = each * WIRE_COLORS.length;
+  return { wires: shuffle(Array.from({ length: n }, (_, i) => i % WIRE_COLORS.length)), bomb: Math.floor(Math.random() * n) };
 }
-/** 참인 단서 하나. 폭탄일 수 있는 선(left)이 조금씩 줄되 셋 아래로는 줄이지 않는다. 더 줄 단서가 없으면 null */
-export function wireClue({ wires, bomb }, left) {
-  const half = wires.length / 2, hints = [];
-  WIRE_COLORS.forEach(([name], c) => hints.push([`${name} 선은 아니다`, (i) => wires[i].color !== c]));
-  const yes = (a, b, test) => hints.push(test(bomb) ? [a, test] : [b, (i) => !test(i)]);
-  yes('줄무늬 선이다', '줄무늬 선은 아니다', (i) => wires[i].stripe);
-  yes('윗줄에 있다', '아랫줄에 있다', (i) => i < half);
-  yes('번호가 짝수다', '번호가 홀수다', (i) => i % 2 === 1);
-  for (let k = 3; k <= wires.length; k += 3) yes(`번호가 ${k}보다 크다`, `번호가 ${k} 이하다`, (i) => i + 1 > k);
-  for (let k = 0; k < wires.length; k++) hints.push([`${k + 1}번 선은 아니다`, (i) => i !== k]);
-  const fine = hints.filter(([, test]) => test(bomb)).map(([text, test]) => ({ text, left: left.filter(test) })).filter((h) => h.left.length >= 3 && h.left.length < left.length);
-  const soft = fine.filter((h) => left.length - h.left.length <= Math.max(2, left.length / 3)), wide = soft.filter((h) => !/^\d/.test(h.text));
-  const pool = wide.length ? wide : soft;
-  return pool[Math.floor(Math.random() * pool.length)] || null;
+/** 아직 안 잘린 그 색 전선들 */
+export const wiresOf = ({ wires, cut }, color) => wires.flatMap((c, i) => (c === color && !cut.includes(i) ? [i] : []));
+
+/**
+ * 룰렛 칸. share 는 칸 크기이자 나올 확률이다. 다 잘린 색은 빠지고 통과(color -1) 칸 하나로 합친다.
+ * 통과는 없어진 색 하나마다 8%씩, 많아도 20% 라서 후반에도 통과만 나오지 않는다
+ */
+export function wireWheel(game) {
+  const live = WIRE_COLORS.flatMap((_, color) => (wiresOf(game, color).length ? [color] : [])), pass = Math.min(0.2, (WIRE_COLORS.length - live.length) * 0.08);
+  const list = live.map((color) => ({ color, share: (1 - pass) / live.length }));
+  return pass ? [...list, { color: -1, share: pass }] : list;
 }
 
 // ---- 구슬 떨구기 ----

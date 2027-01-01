@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle, CURL, launchSpeed, flickSpeed, restCaps, curlLosers, shellRound, shellPlan, shellEnd, traitorLosers, aloneLosers, makeWires, wireClue, dropSlots, dropPins, dropBall, DROP } from '../js/logic.js';
+import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle, CURL, launchSpeed, flickSpeed, restCaps, curlLosers, shellRound, shellPlan, shellEnd, traitorLosers, aloneLosers, WIRE_COLORS, makeWires, wiresOf, wireWheel, dropSlots, dropPins, dropBall, DROP } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { AREAS, CONDITIONS, questions, stationsFor } from '../js/conditions.js';
 import { TWO, THREE } from '../js/initials.js';
@@ -353,24 +353,33 @@ test('배신자와 나 혼자 숫자: 걸린 사람', () => {
   assert.deepEqual(aloneLosers([1, 2, 3], 'most').losers, []);
 });
 
-test('전선 자르기: 단서는 늘 참이고 후보가 셋 아래로 줄지 않는다', () => {
-  let rounds = 0, clues = 0;
-  for (let n = 0; n < 400; n++) {
-    const people = 3 + n % 10, set = makeWires(people), all = set.wires.map((_, i) => i), cut = [];
-    assert.ok(set.wires.length % 2 === 0 && set.wires.length <= 18);
-    let left = all;
-    for (;;) {
-      const rest = all.filter((i) => !cut.includes(i)), safe = rest.filter((i) => !left.includes(i)), pool = safe.length ? safe : rest;
-      const pick = pool[Math.floor(Math.random() * pool.length)];
-      cut.push(pick);
-      if (pick === set.bomb) break;
-      left = left.filter((i) => i !== pick);
-      const clue = wireClue(set, left);
-      if (clue) { clues++; assert.ok(clue.left.includes(set.bomb) && clue.left.length >= 3 && clue.left.length < left.length); left = clue.left; }
+test('전선 자르기: 색마다 같은 수이고, 뽑은 색만 잘라도 반드시 폭탄에 닿는다', () => {
+  for (let people = 3; people <= 12; people++) {
+    const turns = [];
+    for (let n = 0; n < 200; n++) {
+      const game = { ...makeWires(people), cut: [] }, counts = WIRE_COLORS.map((_, c) => wiresOf(game, c).length);
+      assert.ok(counts.every((c) => c === counts[0]) && game.bomb < game.wires.length);
+      let turn = 1;
+      for (; turn < 1000; turn++) {
+        const list = wireWheel(game), gone = WIRE_COLORS.filter((_, c) => !wiresOf(game, c).length).length;
+        assert.ok(Math.abs(list.reduce((sum, s) => sum + s.share, 0) - 1) < 1e-9);
+        assert.equal(list.length, WIRE_COLORS.length - gone + (gone ? 1 : 0));
+        assert.ok((list.find((s) => s.color < 0)?.share || 0) <= 0.2);
+        const { color } = list[pickShare(list.map((s) => s.share))];
+        if (color < 0) continue; // 통과
+        const open = wiresOf(game, color);
+        assert.ok(open.length);
+        const pick = open[Math.floor(Math.random() * open.length)];
+        assert.ok(!game.cut.includes(pick));
+        if (pick === game.bomb) break;
+        game.cut.push(pick);
+      }
+      assert.ok(turn < 1000);
+      turns.push(turn);
     }
-    rounds += cut.length / people;
+    const middle = turns.sort((a, b) => a - b)[100] / people;
+    assert.ok(middle > 0.7 && middle < 3.4, `${people}명 ${middle}`);
   }
-  assert.ok(rounds / 400 > 1.2 && clues / 400 > 2, `${rounds / 400} ${clues / 400}`);
 });
 
 test('구슬 떨구기: 반드시 칸에 들어가고 여러 칸으로 흩어진다', () => {
