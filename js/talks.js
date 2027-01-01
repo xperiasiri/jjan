@@ -3,6 +3,8 @@
 /** 사람이 많으면 한 바퀴에 접는 손가락도 많아서 더 들고 시작한다 */
 export const fingersFor = (people) => (people < 5 ? [3, 5] : people < 9 ? [4, 7] : [5, 10]);
 
+const WAYS = ['시계', '반시계'];
+
 export const TALKS = [
   { id: 'br31', name: '배스킨라빈스', draw: (people, { rand, first }) => {
     const end = rand(20, 50), same = rand(0, 1) === 1;
@@ -39,9 +41,9 @@ export const TALKS = [
     : { title: '007빵', facts: [['소리', '크게!'], ['시작', first + '번']],
       say: `공공칠빵! ${first}번부터 시작!`,
       how: ['공 → 공 → 칠 → 빵 순서로 한 명씩 가리켜요.', '빵 맞은 사람은 가만히, 양옆 사람이 “으악!” 하며 두 손을 들어요.', '틀리거나 늦으면 당첨!'] }) },
-  { id: 'bunny', name: '바니바니', draw: (people, { first }) => ({
-    facts: [['시작', first + '번']],
-    say: `바니바니! ${first}번부터 시작! 하늘에서 내려온 토끼가 하는 말! 바니바니 바니바니!`,
+  { id: 'bunny', name: '바니바니', fixed: true, draw: () => ({
+    facts: [['시작', '돌린 사람']],
+    say: `바니바니! 돌린 사람부터 시작! 하늘에서 내려온 토끼가 하는 말! 바니바니 바니바니!`,
     how: ['“바니바니” 하면서 다른 사람을 가리켜 넘겨요.', '받은 사람은 “바니바니”, 그 양옆 사람은 “당근당근”!', '박자를 놓치거나 틀리면 당첨!'] }) },
   { id: 'nunchi', name: '눈치게임', count: true, draw: (people) => ({
     facts: [['마지막 숫자', people]],
@@ -52,17 +54,23 @@ export const TALKS = [
     const q = question();
     return { facts: [['질문', q]], say: `이미지 게임! ${q}! 하나, 둘, 셋!`, how: ['“하나, 둘, 셋!”에 맞춰 떠오르는 사람을 가리켜요.', '가장 많이 지목받은 사람이 당첨!'] };
   } },
-  { id: 'market', name: '시장에 가면', draw: (people, { first }) => ({
-    facts: [['시작', first + '번']], say: `시장에 가면! ${first}번부터 시작!`,
-    how: ['“시장에 가면 사과도 있고”처럼 하나씩 덧붙여요.', '앞사람들이 말한 것을 순서대로 다 말하고 하나를 더해요.', '빼먹거나 순서가 틀리면 당첨!'] }) },
+  { id: 'market', name: '시장에 가면', draw: (people, { any }) => {
+    const way = any(WAYS);
+    return {
+    facts: [['시작', '돌린 사람'], ['방향', way]], say: `시장에 가면! 돌린 사람부터 ${way} 방향으로 시작!`,
+    how: ['“시장에 가면 사과도 있고”처럼 하나씩 덧붙여요.', '앞사람들이 말한 것을 순서대로 다 말하고 하나를 더해요.', '빼먹거나 순서가 틀리면 당첨!'] };
+  } },
   { id: 'dumpling', name: '만두 게임', draw: (people, { rand, first }) => (rand(0, 1)
     ? { title: '바보 만두', facts: [['종류', '바보 만두'], ['시작', first + '번']], say: `만두 게임! 이번엔 바보 만두! ${first}번부터 시작!`,
       how: ['이번 판은 바보 만두예요. 평소 하던 규칙대로 진행하세요.'] }
     : { title: '만두 게임', facts: [['종류', '그냥 만두'], ['시작', first + '번']], say: `만두 게임! 이번엔 그냥 만두! ${first}번부터 시작!`,
       how: ['모두 양손을 주먹 쥐거나 펴요. 편 손 하나가 5예요.', '차례인 사람이 “만두만두 삼십!”처럼 합계를 외치며 동시에 손을 내요.', '합계를 맞히면 빠지고, 마지막까지 남으면 당첨!'] }) },
-  { id: 'mountain', name: '산 넘어 산', draw: (people, { first }) => ({
-    facts: [['시작', first + '번']], say: `산 넘어 산! ${first}번부터 시작!`,
-    how: ['첫 사람이 옆 사람에게 가벼운 행동을 하나 해요.', '받은 사람은 다음 사람에게 그 행동을 똑같이 하고 하나를 더해요.', '순서를 틀리거나 못 하겠다고 하면 당첨!'] }) },
+  { id: 'mountain', name: '산 넘어 산', draw: (people, { any }) => {
+    const way = any(WAYS);
+    return {
+    facts: [['시작', '돌린 사람'], ['방향', way]], say: `산 넘어 산! 돌린 사람부터 ${way} 방향으로 시작!`,
+    how: ['첫 사람이 옆 사람에게 가벼운 행동을 하나 해요.', '받은 사람은 다음 사람에게 그 행동을 똑같이 하고 하나를 더해요.', '순서를 틀리거나 못 하겠다고 하면 당첨!'] };
+  } },
   { id: 'seat', name: '자리 바꾸기', seats: true, draw: (people, { mix }) => {
     const all = Array.from({ length: people }, (_, i) => i + 1);
     let to = mix(all);

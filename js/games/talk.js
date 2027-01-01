@@ -9,7 +9,7 @@ const keep = keeper('talk', 30);
 export const freshTalk = () => keep.clear();
 
 /** 폰 없이 하는 게임의 화면: 이름과 조건을 크게 보여 주고 읽어 준다 */
-const talkGame = ({ id, name, count, seats, draw }) => ({
+const talkGame = ({ id, name, count, seats, fixed, draw }) => ({
   id: 'talk-' + id, name, desc: '말로 하는 게임', color: '#ffd84f',
   hint: '“다시 듣기”, “다음 게임”',
   mount(root) {
@@ -42,7 +42,7 @@ const talkGame = ({ id, name, count, seats, draw }) => ({
     const next = () => document.dispatchEvent(new Event('random-next'));
     root.append(h('div', { class: 'talk-head' }, art('talk', 92), title), facts, big, how,
       button(count ? '🔊 3, 2, 1 시작!' : '🔊 다시 듣기', tell, 'lime'),
-      ...[!count && button(seats ? '자리 다시 섞기' : '조건 다시 뽑기', fresh, 'dark')].filter(Boolean),
+      ...[!count && !fixed && button(seats ? '자리 다시 섞기' : '조건 다시 뽑기', fresh, 'dark')].filter(Boolean),
       ...[!seats && penaltyButton()].filter(Boolean), button('🎲 다음 랜덤 게임', next, 'dark'));
     const old = keep.load();
     if (old?.id === id) { deal = old.deal; show(); } else fresh();

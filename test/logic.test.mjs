@@ -427,6 +427,11 @@ test('말로 하는 게임: 인원마다 조건이 알맞고 이름을 읽어 �
     const seats = deal(TALKS.find((t) => t.id === 'seat'), people).facts.map(([, to]) => parseInt(to, 10));
     assert.ok(new Set(seats).size === people && seats.every((to, i) => to !== i + 1 && to >= 1 && to <= people));
   }
+  for (const id of ['market', 'mountain']) {
+    const all = Array.from({ length: 60 }, () => deal(TALKS.find((t) => t.id === id), 5));
+    assert.deepEqual([...new Set(all.map((d) => d.facts[1][1]))].sort(), ['반시계', '시계']);
+    assert.ok(all.every((d) => d.say.includes(`돌린 사람부터 ${d.facts[1][1]} 방향`)));
+  }
   const repeat = new Set(Array.from({ length: 60 }, () => deal(TALKS[0], 5).facts[1][1]));
   assert.deepEqual([...repeat].sort(), ['금지', '허용']);
 });
