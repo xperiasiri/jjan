@@ -1,5 +1,5 @@
 import { h, button, penaltyButton, sound, players, keeper } from '../core.js';
-import { rand, spinTo } from '../logic.js';
+import { rand, spinTo, readNo } from '../logic.js';
 import { QUESTIONS, questions, saveQuestions, drawQuestion } from '../questions.js';
 
 const PAINT = ['#ff6f91', '#ffc94d', '#8be04e', '#55c8ff', '#b78bff', '#ff9a5a', '#5fe0c0', '#ff8fd8', '#e6ec6a', '#8fa6ff', '#e0b080', '#c9d3dc'];
@@ -25,7 +25,7 @@ export default {
       const body = {
         spin: () => spinView(),
         down: () => [h('p', { class: 'turn' }, h('b', {}, me), ' 엎드리세요!'), cover('rank-cover', () => { sound.beep(660, 0, 0.1); set('show'); }, h('span', { class: 'rank-big' }, '🙈'), h('span', {}, `${me}이 엎드렸으면`), h('b', {}, '화면을 눌러 번호 보기'))],
-        show: () => [h('p', { class: 'turn' }, `${me}만 빼고 다 같이 외우세요`), cover('rank-cover', () => { set('up'); sound.say(`${me}, 일어나세요!`); }, h('span', { class: 'cover-no' }, number), h('b', {}, '외웠으면 눌러서 가리기'))],
+        show: () => [h('p', { class: 'turn' }, `${me}만 빼고 다 같이 외우세요`), cover('rank-cover', () => { set('up'); sound.say(`${readNo(me)}, 일어나세요!`); }, h('span', { class: 'cover-no' }, number), h('b', {}, '외웠으면 눌러서 가리기'))],
         up: () => [h('p', { class: 'turn' }, h('b', {}, me), ' 일어나세요!'), h('div', { class: 'card fill' }, h('span', { class: 'rank-big' }, '🤫'), h('p', {}, '번호는 말하지 마세요!')), button('질문 뽑기', ask, 'lime tall')],
         ask: () => [h('p', { class: 'turn' }, h('b', {}, me), '이 순위를 정하세요'), h('div', { class: 'card fill rank-question' }, h('b', {}, question), h('p', { class: 'muted' }, `1위부터 ${size()}위까지 한 명씩 가리키며 말하세요. 본인도 넣어요!`)),
           button('다 정했어요. 번호 공개!', open, 'lime tall'), button('다른 질문 뽑기', ask, 'dark')],
@@ -51,7 +51,7 @@ export default {
         await pause(350); if (mine !== job) return;
         game = { stage: 'down', who, number: rand(1, n), question: '' };
         sound.beep(880, 0, 0.12); sound.beep(1320, 0.12, 0.3); navigator.vibrate?.(120);
-        set('down'); sound.say(`${who + 1}번! 엎드리세요!`);
+        set('down'); sound.say(`${readNo(who + 1 + '번')}! 엎드리세요!`);
       }, 'lime tall');
       go.dataset.go = '1';
       const editor = questionEditor();

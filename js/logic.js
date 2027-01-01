@@ -303,6 +303,9 @@ export const textOn = (hex) => {
 };
 
 const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'];
+/** 사람 번호를 읽어 줄 말. '3번'을 그대로 주면 횟수로 알고 '세 번'이라고 읽어서 '삼번'으로 바꾼다 */
+export const readNo = (text) => String(text).replace(/(\d+)번(?!째)/g, (_, n) => sino(Number(n)) + '번');
+
 /** '가수' → 'ㄱㅅ'. 한글이 아닌 글자가 있으면 null */
 export function initials(word) {
   let out = '';

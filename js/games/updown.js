@@ -1,5 +1,5 @@
 import { h, art, button, penaltyButton, sound, players, keeper } from '../core.js';
-import { rand, numbersIn, nearNumber } from '../logic.js';
+import { rand, numbersIn, nearNumber, readNo } from '../logic.js';
 
 export default {
   id: 'updown', name: '업다운', desc: '숨은 숫자 맞히기', color: '#ffd1e8',
@@ -31,7 +31,7 @@ export default {
       }
       if (n === target) {
         target = 0; keep.clear();
-        sound.beep(1320, 0, 0.5); sound.say(turn + '번 당첨');
+        sound.beep(1320, 0, 0.5); sound.say(readNo(turn + '번 당첨'));
         result.textContent = turn + '번 당첨!';
         penalty.hidden = false;
         return;

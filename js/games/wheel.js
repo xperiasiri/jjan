@@ -1,6 +1,6 @@
 import { h, button, sound, store, players } from '../core.js';
 import { penaltyList, LENGTH } from '../penalties.js';
-import { pickShare, spinPlan, whoSlots, penaltySlots, seats, seatName } from '../logic.js';
+import { pickShare, spinPlan, whoSlots, penaltySlots, seats, seatName, readNo } from '../logic.js';
 
 const ODDS = [[0, '똑같이'], [50, '50%'], [70, '70%'], [90, '90%']];
 
@@ -132,7 +132,7 @@ export default {
           result = { a: got.who, b: got.penalty }; mode = 'result'; render();
           [880, 1109, 1319, 1760].forEach((f, i) => sound.beep(f, i * 0.11, i === 3 ? 0.6 : 0.12, 'square'));
           navigator.vibrate?.([120, 60, 300]);
-          sound.say(`${seatName(who[result.a])}, ${penalty.items[result.b]}`);
+          sound.say(`${readNo(seatName(who[result.a]))}, ${penalty.items[result.b]}`);
         });
         timer = setTimeout(async () => { await told; if (!closed) timer = setTimeout(next, 200); }, 1300);
       });

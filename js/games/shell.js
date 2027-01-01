@@ -1,5 +1,5 @@
 import { h, button, penaltyButton, sound, players, store, keeper } from '../core.js';
-import { rand, shuffle, shellRound, shellPlan, shellEnd } from '../logic.js';
+import { rand, shuffle, shellRound, shellPlan, shellEnd, readNo } from '../logic.js';
 
 const LEVELS = [['normal', '보통'], ['hard', '어려움'], ['hell', '지옥']];
 const WAYS = [['open', '바로 정답 보기', '각자 번호를 말한 뒤 잔을 열어요'], ['secret', '한 명씩 몰래 고르기', '폰을 돌리며 잔을 눌러요']];
@@ -133,7 +133,7 @@ export default {
       }
       navigator.vibrate?.(80);
       view.mark(ball); view.say(`정답은 ${ball + 1}번! 틀린 사람 모두 당첨`, 'answer');
-      sound.say(`정답은 ${ball + 1}번`);
+      sound.say(readNo(`정답은 ${ball + 1}번`));
       stage = 'over'; round++;
       view.foot(button(nextLabel(), play, 'lime'), penaltyButton(), quit());
     }

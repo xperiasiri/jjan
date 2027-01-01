@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle, CURL, launchSpeed, flickSpeed, restCaps, curlLosers, shellRound, shellPlan, shellEnd, traitorLosers, aloneLosers, WIRE_COLORS, makeWires, wiresOf, wireWheel, dropSlots, dropPins, dropBall, DROP } from '../js/logic.js';
+import { numbersIn, nearNumber, stationRun, nearStation, initialsRun, toNumber, numberIn, whoSlots, penaltySlots, spinPlan, findStation, seats, seatName, spinTo, shares, pickShare, CATEGORIES, isChecked, toggleCategory, linesIn, headCount, runRace, initials, hearInitials, freshSpeech, balloonRange, farthest, judgeQuiz, saysAnswer, mineWords, mineTokens, judgeColor, nearColor, shuffle, CURL, launchSpeed, flickSpeed, restCaps, curlLosers, shellRound, shellPlan, shellEnd, traitorLosers, aloneLosers, WIRE_COLORS, makeWires, wiresOf, wireWheel, dropSlots, dropPins, dropBall, DROP, readNo } from '../js/logic.js';
 import { LINES } from '../js/lines.js';
 import { AREAS, CONDITIONS, questions, stationsFor } from '../js/conditions.js';
 import { TWO, THREE } from '../js/initials.js';
@@ -434,4 +434,10 @@ test('말로 하는 게임: 인원마다 조건이 알맞고 이름을 읽어 �
   }
   const repeat = new Set(Array.from({ length: 60 }, () => deal(TALKS[0], 5).facts[1][1]));
   assert.deepEqual([...repeat].sort(), ['금지', '허용']);
+});
+
+test('사람 번호는 횟수가 아니라 번호로 읽는다', () => {
+  assert.equal(readNo('3번! 엎드리세요!'), '삼번! 엎드리세요!');
+  assert.deepEqual(Array.from({ length: 12 }, (_, i) => readNo(i + 1 + '번')), ['일번', '이번', '삼번', '사번', '오번', '육번', '칠번', '팔번', '구번', '십번', '십일번', '십이번']);
+  assert.equal(readNo('오른쪽 2번째'), '오른쪽 2번째');
 });
