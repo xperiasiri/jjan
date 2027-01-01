@@ -66,7 +66,7 @@ export default {
       }
       sound.beep(880, 0.05, 0.1); sound.beep(1320, 0.15, 0.2);
       chosen = -1; stage = 'pick'; draw(); label();
-      info.prepend(h('small', { class: 'ice-note' }, clue ? '휴, 살았다! 새 단서가 나왔어요' : '휴, 살았다! 이제 단서가 없어요. 감으로!'));
+      info.prepend(h('small', { class: 'safe-note' }, clue ? '휴, 살았다! 새 단서가 나왔어요' : '휴, 살았다! 이제 단서가 없어요. 감으로!'));
     }
 
     root.append(h('h1', {}, '전선 자르기'),

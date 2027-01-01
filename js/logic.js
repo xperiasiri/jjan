@@ -579,29 +579,6 @@ export function aloneLosers(picks, mode) {
 }
 
 
-// ---- 펭귄 얼음깨기 ----
-export const ICE_NEED = 3;
-/** 육각 얼음판. near 는 이웃 번호이고 -1 은 얼음판을 잡아 주는 바깥 틀 */
-export function iceBoard(people) {
-  const radius = people < 8 ? 3 : 4, cells = [];
-  for (let r = -radius; r <= radius; r++) for (let q = -radius; q <= radius; q++) if (Math.abs(q + r) <= radius) cells.push([q, r]);
-  const at = (q, r) => cells.findIndex(([a, b]) => a === q && b === r);
-  const near = cells.map(([q, r]) => [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]].map(([a, b]) => at(q + a, r + b)));
-  return { radius, cells, near, home: at(0, 0) };
-}
-export const iceHold = ({ near }, alive, i) => near[i].filter((j) => j < 0 || alive[j]).length;
-/** i 를 깼을 때 차례로 떨어지는 얼음들. [[깬 것], [다음에 무너지는 것들], ...] */
-export function breakIce(board, alive, i) {
-  const now = [...alive], waves = [[i]];
-  now[i] = false;
-  for (;;) {
-    const wave = now.flatMap((on, k) => (on && iceHold(board, now, k) < ICE_NEED ? [k] : []));
-    if (!wave.length) return { alive: now, waves };
-    wave.forEach((k) => { now[k] = false; });
-    waves.push(wave);
-  }
-}
-
 // ---- 전선 자르기 ----
 export const WIRE_COLORS = [['빨간', '#ff4056'], ['노란', '#ffd23f'], ['초록', '#35d07f'], ['파란', '#3d9bff'], ['보라', '#b76bff'], ['하얀', '#f2f0ff']];
 /** 전선들과 폭탄 선. 색과 무늬를 고르게 섞는다 */
