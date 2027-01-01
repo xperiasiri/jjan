@@ -25,10 +25,15 @@ import traitor from './games/traitor.js';
 import alone from './games/alone.js';
 import wire from './games/wire.js';
 import drop from './games/drop.js';
+import rank from './games/rank.js';
+import { TALK_GAMES, freshTalk } from './games/talk.js';
+import { setupKeyboard } from './keyboard.js';
 
 // 새 게임은 js/games/ 에 파일을 만들고 여기와 sw.js 의 FILES 에 추가한다
 // 벌칙 룰렛(wheel)은 게임이 아니라 어느 화면에서든 열었다 닫는 도구다
-const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race, barrel, chosung, balloon, seven, count31, quiz, mine, finger, color, curl, shell, traitor, alone, wire, drop];
+const GAMES = [liar, apt, timer, subway, bomb, updown, croc, race, barrel, chosung, balloon, seven, count31, quiz, mine, finger, color, curl, shell, traitor, alone, wire, drop, rank];
+// 폰 없이 말로 하는 게임은 목록에 없고 랜덤 게임으로만 나온다
+const ALL = [...GAMES, ...TALK_GAMES];
 const HOME_HINT = '게임 이름이나 “여섯 명”을 말하세요. “랜덤 게임”, “설정”';
 
 const view = document.getElementById('view');
@@ -69,7 +74,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function showHeader() {
-  const game = GAMES.find((g) => g.id === screen);
+  const game = ALL.find((g) => g.id === screen);
   back.hidden = screen === 'home' && !wheelOpen;
   back.textContent = wheelOpen && screen !== 'home' ? '← 하던 게임으로' : '← 게임 목록';
   hintEl.textContent = wheelOpen ? wheel.hint + ', “돌아가기”' : game ? game.hint + ', “벌칙 룰렛”' : screen === 'settings' ? '“게임 목록”' : HOME_HINT;
@@ -110,7 +115,7 @@ function open(id) {
   view.replaceChildren();
   view.scrollTop = 0;
   window.scrollTo(0, 0);
-  const game = GAMES.find((g) => g.id === id);
+  const game = ALL.find((g) => g.id === id);
   showHeader();
   if (game) current = game.mount(view, voice) || null;
   else if (id === 'settings') settings();
@@ -120,7 +125,7 @@ function open(id) {
 /** 휴대폰의 뒤로 가기 버튼이 게임 목록으로 돌아오게 주소(#)로 화면을 관리한다 */
 const route = () => {
   const id = location.hash.slice(1);
-  open(id === 'settings' || GAMES.some((g) => g.id === id) ? id : 'home');
+  open(id === 'settings' || ALL.some((g) => g.id === id) ? id : 'home');
 };
 const go = (id) => { location.hash = id === 'home' ? '' : id; };
 window.addEventListener('hashchange', route);
@@ -131,6 +136,7 @@ function home() {
   view.append(
     h('header', { class: 'hero' }, art('hero', 104), h('div', {}, h('h1', { class: 'title' }, '짠짠'), h('p', { class: 'muted' }, '술자리 게임 모음'))),
     randomBox(),
+    button('🪑 자리 바꾸기', () => { sound.unlock(); freshTalk(); go('talk-seat'); }, 'purple'),
     ...[installCard()].filter(Boolean),
     headStepper.el,
     h('div', { class: 'grid' }, ordered().map((g) => h('button', { class: 'game', style: `--c:${g.color}`, onclick: () => { sound.unlock(); go(g.id); } },
@@ -142,10 +148,11 @@ function home() {
 }
 
 /** 게임 하나를 뽑아 바로 연다. 방금 뽑은 게임은 연달아 나오지 않는다. 뺀 게임만 저장해서 새로 생긴 게임은 저절로 들어온다 */
-let lastPick = '';
+let lastPick = '', rollNext = false;
+document.addEventListener('random-next', () => { rollNext = true; go('home'); });
 function randomBox() {
   let off = store.get('random-off', []);
-  const inside = () => GAMES.filter((g) => !off.includes(g.id));
+  const inside = () => ALL.filter((g) => !off.includes(g.id));
   const name = h('b', {}), note = h('small', {});
   const el = h('button', { class: 'penalty-card random-card', type: 'button', onclick: roll }, h('i', {}, '🎲'), h('span', {}, name, note));
   const range = button('', () => { list.hidden = !list.hidden; draw(); }, 'dark');
@@ -156,13 +163,16 @@ function randomBox() {
     name.textContent = '랜덤 게임';
     note.textContent = n ? '뭐 할지 못 정했으면 여기!' : '아래에서 게임을 하나 이상 골라 주세요';
     el.disabled = !n;
-    range.textContent = `랜덤에 나올 게임 ${n}/${GAMES.length}개 ${list.hidden ? '고르기 ▼' : '닫기 ▲'}`;
-    list.replaceChildren(
-      h('div', { class: 'row' }, button('모두 켜기', () => change([]), 'dark'), button('모두 끄기', () => change(GAMES.map((g) => g.id)), 'dark')),
-      h('div', { class: 'chips' }, ordered().map((g) => {
+    range.textContent = `랜덤에 나올 게임 ${n}/${ALL.length}개 ${list.hidden ? '고르기 ▼' : '닫기 ▲'}`;
+    const ids = (games) => games.map((g) => g.id);
+    const group = (title, games) => h('div', {},
+      h('div', { class: 'range-head' }, h('b', {}, `${title} ${games.filter((g) => !off.includes(g.id)).length}/${games.length}`),
+        button('켜기', () => change(off.filter((id) => !ids(games).includes(id))), 'dark'), button('끄기', () => change([...new Set([...off, ...ids(games)])]), 'dark')),
+      h('div', { class: 'chips' }, games.map((g) => {
         const on = !off.includes(g.id);
         return h('button', { type: 'button', class: 'chip' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => change(on ? [...off, g.id] : off.filter((id) => id !== g.id)) }, g.name);
       })));
+    list.replaceChildren(group('폰으로 하는 게임', ordered()), group('말로 하는 게임', TALK_GAMES));
   }
   function roll() {
     sound.unlock();
@@ -175,13 +185,16 @@ function randomBox() {
       if (!el.isConnected) return; // 그사이 다른 화면으로 갔다
       if (step++ < 14) { name.textContent = any().name; sound.beep(600 + step * 30, 0, 0.04, 'square'); setTimeout(next, 45 + step * 9); return; }
       name.textContent = pick.name + '!'; note.textContent = '이 게임으로 시작해요';
+      // 말로 하는 게임은 화면이 열리면서 조건까지 읽는다
+      if (!TALK_GAMES.includes(pick)) sound.say(`${pick.name}! ${pick.desc}`);
       el.classList.add('picked');
       sound.beep(880, 0, 0.12); sound.beep(1320, 0.12, 0.3); navigator.vibrate?.(80);
-      setTimeout(() => { if (el.isConnected) { lastPick = pick.id; go(pick.id); } }, 1000);
+      setTimeout(() => { if (el.isConnected) { lastPick = pick.id; freshTalk(); go(pick.id); } }, 1000);
     };
     next();
   }
   draw();
+  if (rollNext) { rollNext = false; setTimeout(() => { if (el.isConnected && !el.disabled) roll(); }, 250); }
   return h('div', { class: 'random-box' }, el, range, list);
 }
 
@@ -286,6 +299,7 @@ function onSpeech(list) {
   if (has('게임목록', '홈으로', '뒤로가기')) return go('home');
   if (screen === 'home') {
     if (has('설정')) return go('settings');
+    if (has('자리바꾸')) { freshTalk(); return go('talk-seat'); }
     if (has('랜덤게임', '아무거나')) return document.querySelector('.random-card').click();
     const n = headCount(said);
     if (n) return headStepper.set(n);
@@ -347,6 +361,7 @@ async function setupWorker() {
   setInterval(checkUpdate, 30 * 60 * 1000);
 }
 
+setupKeyboard(document.getElementById('keyboard'));
 keepAwake();
 route();
 setupWorker();

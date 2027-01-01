@@ -397,3 +397,36 @@ test('구슬 떨구기: 반드시 칸에 들어가고 여러 칸으로 흩어진
     }
   }
 });
+
+test('쿼티 키보드: 두벌식으로 한글이 조합되고 지우기는 자모 하나씩', async () => {
+  const { EMPTY, addJamo, dropJamo, shape } = await import('../js/hangul.js');
+  const type = (keys) => { let now = EMPTY, out = ''; for (const k of keys) { const made = addJamo(now, k); out += made.done; now = made.now; } return out + shape(now); };
+  for (const [keys, want] of [['ㅅㅜㄹㅇㅣㅈㅔㅇㅣㄹ', '술이제일'], ['ㄱㅏㅂㅅㅇㅣ', '값이'], ['ㄱㅏㅂㅅㅣ', '갑시'], ['ㄷㅏㄹㄱㅇㅡㄹ', '닭을'], ['ㅇㅗㅐㄱㅡㄹㅐ', '왜그래'], ['ㅃㅏㄹㄹㅣ', '빨리'], ['ㄱㄱㅏ', 'ㄱ가'], ['ㅋㅋㅋ', 'ㅋㅋㅋ'], ['ㅏㅏ', 'ㅏㅏ'], ['ㅇㅣㅆㅓ', '있어'.replace('있어', '이써')], ['ㅇㅣㅆㅇㅓ', '있어'], ['ㄱㅏㄸㅏ', '가따'], ['ㅇㅡㅣㅅㅏ', '의사']]) assert.equal(type(keys), want);
+  let now = EMPTY; for (const k of 'ㄷㅏㄹㄱ') now = addJamo(now, k).now;
+  const seen = []; while (shape(now)) { seen.push(shape(now)); now = dropJamo(now); }
+  assert.deepEqual(seen, ['닭', '달', '다', 'ㄷ']);
+});
+
+test('말로 하는 게임: 인원마다 조건이 알맞고 이름을 읽어 준다', async () => {
+  const { TALKS, fingersFor } = await import('../js/talks.js');
+  const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), any = (list) => list[rand(0, list.length - 1)];
+  assert.equal(new Set(TALKS.map((t) => t.id)).size, TALKS.length);
+  const deal = (t, people) => t.draw(people, { rand, any, mix: shuffle, first: rand(1, people), question: () => '제일 웃긴 사람' });
+  for (const t of TALKS) for (let people = 3; people <= 12; people++) for (let n = 0; n < 20; n++) {
+    const { facts, say, how } = deal(t, people);
+    assert.ok(facts.length && how.length && say.length > 4);
+    assert.doesNotMatch(JSON.stringify([facts, say, how]), /undefined|NaN/);
+  }
+  for (let n = 0; n < 100; n++) {
+    const nums = deal(TALKS.find((t) => t.id === 'g369'), 5).facts[0][1].split(' · ');
+    assert.ok(new Set(nums).size === 3 && nums.every((x) => x >= 1 && x <= 9));
+  }
+  assert.ok(fingersFor(3)[1] < fingersFor(12)[1]);
+  for (const [id, two] of [['death', 2], ['g007', 2], ['dumpling', 2]]) assert.equal(new Set(Array.from({ length: 60 }, () => deal(TALKS.find((t) => t.id === id), 5).title)).size, two);
+  for (let people = 3; people <= 12; people++) {
+    const seats = deal(TALKS.find((t) => t.id === 'seat'), people).facts.map(([, to]) => parseInt(to, 10));
+    assert.ok(new Set(seats).size === people && seats.every((to, i) => to !== i + 1 && to >= 1 && to <= people));
+  }
+  const repeat = new Set(Array.from({ length: 60 }, () => deal(TALKS[0], 5).facts[1][1]));
+  assert.deepEqual([...repeat].sort(), ['금지', '허용']);
+});
